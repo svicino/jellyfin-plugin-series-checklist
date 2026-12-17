@@ -1,0 +1,21 @@
+[
+  {
+    "guid": "00dfb1f9-2300-43cd-8844-eb396f1d1b7b",
+    "name": "Series Checklist",
+    "description": "Shows the other movies in a film series on each movie page, and an actor's movies on their page, in release order, with whether you own each one. Includes a shopping list of the ones you are missing.",
+    "overview": "See which movies in a series you own and which you still need.",
+    "owner": "svicino",
+    "category": "General",
+    "imageUrl": "",
+    "versions": [
+      {
+        "version": "1.1.0.0",
+        "changelog": "Actor pages now list the actor's movies with Have it / Digital only / Need it. Rows get an Only what I need filter and a Copy need list button.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svicino/jellyfin-plugin-series-checklist/releases/download/v1.1.0.0/series-checklist_1.1.0.0.zip",
+        "checksum": "fcc707974ce100d9dd275e2e3a7fd91d",
+        "timestamp": "2026-12-17T12:00:00.0000000Z"
+      }
+    ]
+  }
+]

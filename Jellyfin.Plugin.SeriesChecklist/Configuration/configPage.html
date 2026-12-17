@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Series Checklist</title>
+</head>
+<body>
+    <div id="SeriesChecklistPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <style>
+                    .scl-toolbar { display:flex; flex-wrap:wrap; gap:.6em; align-items:center; margin:1em 0; }
+                    .scl-series { margin:1.2em 0; padding:.8em 1em; border-radius:.4em; background:rgba(255,255,255,.04); }
+                    .scl-series h3 { margin:0 0 .4em; }
+                    .scl-series ol { margin:.2em 0 0; padding-left:1.6em; }
+                    .scl-series li { margin:.15em 0; }
+                    .scl-tag { display:inline-block; min-width:6.5em; font-size:.8em; font-weight:700; padding:.05em .4em; border-radius:.25em; margin-right:.6em; text-align:center; }
+                    .scl-tag.owned { background:#1e7e34; color:#fff; }
+                    .scl-tag.digital { background:#2a5db0; color:#fff; }
+                    .scl-tag.missing { background:#b02a37; color:#fff; }
+                    .scl-tag.unreleased { background:#555; color:#ddd; }
+                    .scl-muted { opacity:.7; }
+                    .scl-complete li { display:none; }
+                </style>
+
+                <h2 class="sectionTitle">Series Checklist</h2>
+                <p class="scl-muted">Every film series you own at least one movie from, in release order. "Need it" is a movie you don't have; "Digital only" is tagged as a digital copy (for example Apple TV) and has no disc yet.</p>
+
+                <div class="scl-toolbar">
+                    <label class="checkboxContainer" style="margin:0">
+                        <input is="emby-checkbox" type="checkbox" id="sclOnlyGaps" checked>
+                        <span>Only series with gaps</span>
+                    </label>
+                    <label class="checkboxContainer" style="margin:0">
+                        <input is="emby-checkbox" type="checkbox" id="sclDigitalAsGap" checked>
+                        <span>Count digital-only as a gap</span>
+                    </label>
+                    <button is="emby-button" type="button" class="raised button-submit" id="sclCopy"><span>Copy shopping list</span></button>
+                    <button is="emby-button" type="button" class="raised" id="sclRefresh"><span>Refresh from TMDb</span></button>
+                </div>
+                <div id="sclStatus" class="scl-muted">Loading...</div>
+                <div id="sclList"></div>
+
+                <h2 class="sectionTitle" style="margin-top:2em">Settings</h2>
+                <form id="SeriesChecklistConfigForm">
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="ShowOnMoviePages">
+                            <span>Show the series row on movie pages</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Takes effect after the browser reloads Jellyfin.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="DigitalTag" label="Digital copy tag">
+                        <div class="fieldDescription">Movies with this tag count as digital only, not as a disc you own. Leave empty to count everything as owned.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="Language" label="TMDb language">
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="TmdbApiKey" label="TMDb API key (optional)">
+                        <div class="fieldDescription">Leave empty to use the key built into Jellyfin's TMDb provider.</div>
+                    </div>
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginId = '00dfb1f9-2300-43cd-8844-eb396f1d1b7b';
+                var page = document.querySelector('#SeriesChecklistPage');
+                var LABELS = { owned: 'Have it', digital: 'Digital only', missing: 'Need it', unreleased: 'Not out yet' };
+                var data = [];
+
+                function isGap(m) {
+                    return m.Status === 'missing' || (m.Status === 'digital' && page.querySelector('#sclDigitalAsGap').checked);
+                }
+
+                function render() {
+                    var onlyGaps = page.querySelector('#sclOnlyGaps').checked;
+                    var list = page.querySelector('#sclList');
+                    list.innerHTML = '';
+                    var shown = 0, toBuy = 0;
+                    data.forEach(function (s) {
+                        var gaps = s.Movies.filter(isGap).length;
+                        if (onlyGaps && !gaps) return;
+                        shown++; toBuy += gaps;
+                        var box = document.createElement('div');
+                        box.className = 'scl-series';
+                        var h = document.createElement('h3');
+                        h.textContent = s.Name;
+                        var sub = document.createElement('span');
+                        sub.className = 'scl-muted';
+                        sub.style.fontWeight = 'normal';
+                        sub.style.fontSize = '.8em';
+                        sub.textContent = '  ' + s.Owned + ' of ' + (s.Movies.length - s.Unreleased) + ' on disc';
+                        h.appendChild(sub);
+                        box.appendChild(h);
+                        var ol = document.createElement('ol');
+                        s.Movies.forEach(function (m) {
+                            var li = document.createElement('li');
+                            var tag = document.createElement('span');
+                            tag.className = 'scl-tag ' + m.Status;
+                            tag.textContent = LABELS[m.Status];
+                            li.appendChild(tag);
+                            var a = document.createElement('a');
+                            a.textContent = m.Title + (m.Year ? ' (' + m.Year + ')' : '');
+                            a.className = 'button-link';
+                            if (m.ItemId) { a.href = '#/details?id=' + m.ItemId; }
+                            else { a.href = 'https://www.themoviedb.org/movie/' + m.TmdbId; a.target = '_blank'; a.rel = 'noopener'; }
+                            li.appendChild(a);
+                            ol.appendChild(li);
+                        });
+                        box.appendChild(ol);
+                        list.appendChild(box);
+                    });
+                    page.querySelector('#sclStatus').textContent = data.length
+                        ? shown + ' series shown, ' + toBuy + ' movies to buy.'
+                        : 'No series found. Movies need TMDb metadata to be matched to a series.';
+                }
+
+                function shoppingText() {
+                    var lines = [];
+                    data.forEach(function (s) {
+                        var gaps = s.Movies.filter(isGap);
+                        if (!gaps.length) return;
+                        lines.push(s.Name);
+                        gaps.forEach(function (m) {
+                            var n = s.Movies.indexOf(m) + 1;
+                            lines.push('  #' + n + ' ' + m.Title + (m.Year ? ' (' + m.Year + ')' : '') + (m.Status === 'digital' ? ' [have digital]' : ''));
+                        });
+                        lines.push('');
+                    });
+                    return lines.join('\n');
+                }
+
+                function load() {
+                    page.querySelector('#sclStatus').textContent = 'Loading (the first run asks TMDb about every series and can take a few seconds)...';
+                    ApiClient.getJSON(ApiClient.getUrl('SeriesChecklist/All')).then(function (result) {
+                        data = result || [];
+                        render();
+                    }, function () {
+                        page.querySelector('#sclStatus').textContent = 'Could not load the series list.';
+                    });
+                }
+
+                page.addEventListener('viewshow', function () {
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        page.querySelector('#ShowOnMoviePages').checked = config.ShowOnMoviePages;
+                        page.querySelector('#DigitalTag').value = config.DigitalTag || '';
+                        page.querySelector('#Language').value = config.Language || 'en-US';
+                        page.querySelector('#TmdbApiKey').value = config.TmdbApiKey || '';
+                    });
+                    load();
+                });
+
+                page.querySelector('#sclOnlyGaps').addEventListener('change', render);
+                page.querySelector('#sclDigitalAsGap').addEventListener('change', render);
+                page.querySelector('#sclRefresh').addEventListener('click', function () {
+                    ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('SeriesChecklist/ClearCache') }).then(load, load);
+                });
+                page.querySelector('#sclCopy').addEventListener('click', function () {
+                    var text = shoppingText();
+                    var done = function () { Dashboard.alert('Shopping list copied.'); };
+                    if (navigator.clipboard && window.isSecureContext) {
+                        navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy the list:', text); });
+                    } else {
+                        window.prompt('Copy the list:', text);
+                    }
+                });
+
+                page.querySelector('#SeriesChecklistConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        config.ShowOnMoviePages = page.querySelector('#ShowOnMoviePages').checked;
+                        config.DigitalTag = page.querySelector('#DigitalTag').value.trim();
+                        config.Language = page.querySelector('#Language').value.trim() || 'en-US';
+                        config.TmdbApiKey = page.querySelector('#TmdbApiKey').value.trim();
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
+                            Dashboard.processPluginConfigurationUpdateResult(r);
+                            load();
+                        });
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
