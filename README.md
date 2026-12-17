@@ -2,8 +2,12 @@
 
 Figure out which movies you still need to buy.
 
-**Series Checklist** adds a row to Jellyfin's movie and actor pages listing every movie in that film series (or
-that actor's filmography) in release order, and marks each one so you can see the gaps in your collection at a glance.
+**Series Checklist** shows you the gaps in your movie collection:
+
+- On a **movie page**, every movie in that film series, in release order, marked as owned or missing.
+- On an **actor page**, that actor's movies, marked the same way.
+- On a **"What we're missing" page**, every movie missing from the series you've started, all at once or grouped
+  by series, actor, genre or decade, ready to copy as a shopping list.
 
 ![A movie series row](docs/series-row.jpg)
 
@@ -16,29 +20,45 @@ that actor's filmography) in release order, and marks each one so you can see th
 
 ## Features
 
-- **Movie pages:** the whole series in release order, numbered, with the current movie highlighted and a
-  summary like "3 of 5 on disc · 2 to buy".
-- **Actor pages:** "Movies with <name>", the actor's movies with the role they played. Documentaries,
-  appearances as themselves, uncredited bits, very obscure titles and unannounced projects are left out
-  (anything you own always shows).
-- **Only what I need** button on each row hides what you already have.
-- **Copy need list** button on each row copies the missing titles to your clipboard.
-- **What we're missing page**, for every user, opened from the checklist button in Jellyfin's top bar:
-  every movie missing from series you've started, viewable **All** at once or grouped **By series**, **By actor**,
-  **By genre** or **By decade**. It has search, filters for digital-only copies and movies that aren't out yet,
-  sorting, and **Copy this list** for whatever view you're looking at.
-- **Shopping list page** in the admin Dashboard (Dashboard → Series Checklist): the series view plus the plugin's settings.
+### Movie and actor pages
+
+- **Movie pages** get a row with the whole series in release order, numbered, with the current movie highlighted
+  and a summary like "3 of 5 on disc · 2 to buy".
+- **Actor pages** get "Movies with <name>": the actor's movies in release order with the role they played.
+  Documentaries, appearances as themselves, uncredited bits, very obscure titles and unannounced projects are
+  left out (anything you own always shows).
+- Each row has **Only what I need** (hides what you already have), **Copy need list** (copies the missing titles
+  to your clipboard) and a link to the "What we're missing" page.
 
 ![Actor filmography row](docs/actor-row.jpg)
 
+### "What we're missing" page
+
+Open it with the checklist button in Jellyfin's top bar, next to search. Every signed-in user can use it, not just admins.
+
 ![What we're missing page](docs/missing-page.jpg)
 
-### By actor
+| Tab | Shows |
+| --- | --- |
+| **All** | Every missing movie from the series you've started, as a poster grid. Each says why it's there, such as "#3 of 5 in The Matrix Collection". Sort by title, newest, oldest or most connections. |
+| **By series** | Each series you've started, with "have 2 of 5 · 3 to get", and its missing movies in order. |
+| **By actor** | Actors who star in at least 3 of your movies (change it to 2, 4 or 5), the ones you collect most first, with their other well-known movies (100+ votes on TMDb) where they have a leading role. |
+| **By genre** | The missing movies grouped by genre. |
+| **By decade** | The missing movies grouped by decade. |
 
-The **By actor** tab covers actors who star (top 6 billed) in at least 3 of your movies; you can change the
-number to 2, 4 or 5. For each, it lists their other well-known movies (100+ votes on TMDb) where they have a
-leading role, with the actors you collect most at the top. Tick **Include actors' other movies** to mix those
-into the All, genre and decade views too (that can be thousands of titles).
+On every tab:
+- **Search** by title, series or actor.
+- Choose whether to show **digital-only copies** and movies that are **not out yet**.
+- **Copy this list** copies whatever view you're looking at, grouped the same way.
+
+**Include actors' other movies** mixes the actor movies into the All, genre and decade views as well. It's off
+by default because it can add thousands of titles.
+
+The page works on a phone too, so you can pull it up in the store.
+
+### Admin shopping list and settings
+
+**Dashboard → Series Checklist** has the series list (with a **Copy shopping list** button) and the plugin's settings.
 
 ![Shopping list page](docs/shopping-list.png)
 
@@ -56,13 +76,22 @@ into the All, genre and decade views too (that can be thousands of titles).
    - URL: `https://raw.githubusercontent.com/svicino/jellyfin-plugin-series-checklist/main/manifest.json`
 2. Open the **Catalog**, find **Series Checklist** under General, and install it.
 3. Restart Jellyfin.
-4. Reload Jellyfin in your browser, then open any movie that's part of a series.
+4. Reload Jellyfin in your browser. Open any movie that's part of a series, or click the checklist button in the top bar.
+
+Updates show up in the Catalog like any other plugin.
 
 ### Manual install
 
-Download the zip from the [latest release](https://github.com/svicino/jellyfin-plugin-series-checklist/releases/latest),
-unzip it into a folder named `SeriesChecklist_<version>` inside Jellyfin's `plugins` directory (for example
-`/var/lib/jellyfin/plugins/SeriesChecklist_1.1.0.0/` on Linux), make sure the Jellyfin user owns it, and restart Jellyfin.
+1. Download the zip from the [latest release](https://github.com/svicino/jellyfin-plugin-series-checklist/releases/latest).
+2. Unzip it into a folder named `SeriesChecklist_<version>` inside Jellyfin's `plugins` directory (for example
+   `/var/lib/jellyfin/plugins/SeriesChecklist_1.2.0.0/` on Linux).
+3. Make sure the Jellyfin user owns the folder.
+4. Restart Jellyfin.
+
+### Uninstall
+
+Remove it from **Dashboard → Plugins** and restart Jellyfin. The plugin never changes any files on disk, so
+nothing is left behind.
 
 ## Settings
 
@@ -70,37 +99,43 @@ Dashboard → Series Checklist, below the shopping list:
 
 | Setting | Default | |
 | --- | --- | --- |
-| Show the series row on movie pages | On | Turns the movie- and actor-page rows on or off (reload the browser afterwards). |
+| Show the series row on movie pages | On | Turns off the movie and actor rows and the top-bar button (reload the browser afterwards). The "What we're missing" page still works at `/SeriesChecklist/MissingPage`. |
 | Digital copy tag | `Apple TV` | Movies with this tag count as **Digital only** instead of **Have it**. Leave it empty to count everything as owned. |
 | TMDb language | `en-US` | Language for titles. |
 | TMDb API key | empty | Optional. Empty uses the key built into Jellyfin's own TMDb metadata provider. |
 
 ## Where it shows up
 
-The rows are added by a small script that runs in **Jellyfin's web client**, so they show in a browser and in
-apps that wrap the web client (Jellyfin Media Player, the desktop apps). Native TV and phone apps (Android TV,
-Swiftfin, Roku and so on) don't run web scripts and won't show them.
+The rows and the top-bar button come from a small script that runs in **Jellyfin's web client**. They show in a
+browser and in apps that wrap the web client (Jellyfin Media Player, the desktop apps). Native TV and phone apps
+(Android TV, Swiftfin, Roku and so on) don't run web scripts and won't show them.
+
+The "What we're missing" page is a normal web page, so it works in any browser where you're signed in to
+Jellyfin, including on a phone.
 
 ## How it works
 
-- Series come from TMDb collections, using the TMDb collection id Jellyfin already stores on each movie. Actor
-  filmographies come from TMDb movie credits. TMDb responses are cached in memory for 12 hours.
-  **Refresh** clears the cache (admins only).
-  The first load of the "What we're missing" page asks TMDb about every series and actor, so it can take several seconds.
-- The plugin adds a `<script>` tag to the web client's `index.html` as it's served, using server middleware.
-  No files on disk are modified, so Jellyfin upgrades keep working and uninstalling leaves nothing behind.
+- Series come from TMDb collections, using the TMDb collection id Jellyfin already stores on each movie.
+- Actor filmographies come from TMDb movie credits.
+- TMDb responses are cached in memory for 12 hours, and the "What we're missing" list for 15 minutes.
+  **Refresh** on that page (or **Refresh from TMDb** in the Dashboard) clears the cache; only admins can do this.
+- The first load of the "What we're missing" page asks TMDb about every series and actor, so it can take several
+  seconds. After that it loads right away.
+- The plugin adds a `<script>` tag to the web client's `index.html` as it's served, using server middleware. No
+  files on disk are modified, so Jellyfin upgrades keep working and uninstalling leaves nothing behind.
 
 ### API
 
-All endpoints need a signed-in user.
+| Endpoint | Access | Returns |
+| --- | --- | --- |
+| `GET /SeriesChecklist/Item/{itemId}` | Signed-in user | The series for a movie, or the filmography for a person (`Kind` is `series` or `person`). Returns 204 when there's nothing to show. |
+| `GET /SeriesChecklist/All` | Signed-in user | Every series with at least one movie in the library, series with gaps first. |
+| `GET /SeriesChecklist/Missing?minActorMovies=3` | Signed-in user | Every missing movie from series you've started and from actors you collect, with the series and actors each one belongs to. |
+| `POST /SeriesChecklist/ClearCache` | Admin | Clears the TMDb cache. |
+| `GET /SeriesChecklist/MissingPage` | Anyone | The "What we're missing" page (static HTML, no data until you sign in). |
+| `GET /SeriesChecklist/checklist.js` | Anyone | The web-client script. |
 
-- `GET /SeriesChecklist/Item/{itemId}`: the series for a movie, or the filmography for a person (`Kind` is
-  `series` or `person`). Returns 204 when there's nothing to show.
-- `GET /SeriesChecklist/All`: every series with at least one movie in the library, series with gaps first.
-- `GET /SeriesChecklist/Missing?minActorMovies=3`: every missing movie from series you've started and from actors
-  you collect, with the series and actors it belongs to. Cached for 15 minutes.
-- `GET /SeriesChecklist/MissingPage`: the "What we're missing" page. It uses the web client's saved sign-in.
-- `POST /SeriesChecklist/ClearCache`: clear the TMDb cache (admin only).
+The page uses the web client's saved sign-in from the same browser, and calls the API with it.
 
 ## Building
 
@@ -112,10 +147,21 @@ dotnet build Jellyfin.Plugin.SeriesChecklist -c Release
 
 The plugin is `Jellyfin.Plugin.SeriesChecklist/bin/Release/net10.0/Jellyfin.Plugin.SeriesChecklist.dll`.
 
-To publish a release, bump the version in `dist/meta.json` and the `.csproj`, then run `./release.sh`. It builds
-the zip in `release/` and adds the version to `manifest.json`. Commit and push, then create a GitHub release
-`v<version>` with that zip attached. `deploy.sh` is a helper for copying a build straight into a Jellyfin server
-running in a Proxmox container; it reads its settings from `deploy.env`.
+To publish a release:
+1. Bump the version in `dist/meta.json` and the `.csproj`.
+2. Run `./release.sh`. It builds the zip in `release/` and adds the version to `manifest.json`.
+3. Commit and push.
+4. Create a GitHub release `v<version>` with that zip attached.
+
+`deploy.sh` is a helper for copying a build straight into a Jellyfin server running in a Proxmox container. It
+reads its settings from `deploy.env`.
+
+## Changelog
+
+- **1.2.0.0**: "What we're missing" page for every user, with All, series, actor, genre and decade views, search,
+  filters and copy. Checklist button in the top bar.
+- **1.1.0.0**: Actor pages list the actor's movies. **Only what I need** and **Copy need list** buttons on each row.
+- **1.0.0.0**: Series row on movie pages and a shopping list in the Dashboard.
 
 ## License
 
