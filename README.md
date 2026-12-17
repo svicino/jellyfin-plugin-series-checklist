@@ -8,6 +8,8 @@ Figure out which movies you still need to buy.
 - On an **actor page**, that actor's movies, marked the same way.
 - On a **"What we're missing" page**, every movie missing from the series you've started, all at once or grouped
   by series, actor, genre or decade, ready to copy as a shopping list.
+- Every movie you don't have gets an **Amazon** link that searches for it on DVD (or Blu-ray, 4K or any format),
+  optionally with your Amazon Associates tag.
 
 ![A movie series row](docs/series-row.jpg)
 
@@ -56,6 +58,25 @@ by default because it can add thousands of titles.
 
 The page works on a phone too, so you can pull it up in the store.
 
+### Amazon links
+
+Every movie you don't have (Need it, Digital only and Not out yet) gets an **Amazon ↗** link everywhere it
+appears: the movie and actor rows, the "What we're missing" page and the Dashboard list. The link opens an Amazon
+search for the title, year and format (for example "Fast X 2023 DVD") in the Movies & TV department.
+
+In the settings you can:
+- choose the **format** (DVD, Blu-ray, 4K UHD or any);
+- choose the **Amazon store** (amazon.com, amazon.co.uk, amazon.ca and so on);
+- add your **Amazon Associates tracking ID** (for example `yourname-20`).
+
+With a tracking ID, the links carry your affiliate tag and every page with links shows the disclosure Amazon
+requires: "As an Amazon Associate, the owner of this server earns from qualifying purchases." With no ID, the
+links are plain Amazon searches. The plugin ships with no ID, so nobody's tag is added unless the server's admin
+adds one. Turn the links off entirely with **Show an Amazon link on movies you don't have**.
+
+If you use your own tag, keep Amazon's rules in mind: your own purchases through your link don't earn commission,
+and Amazon may ask you to list where your links appear.
+
 ### Admin shopping list and settings
 
 **Dashboard → Series Checklist** has the series list (with a **Copy shopping list** button) and the plugin's settings.
@@ -84,7 +105,7 @@ Updates show up in the Catalog like any other plugin.
 
 1. Download the zip from the [latest release](https://github.com/svicino/jellyfin-plugin-series-checklist/releases/latest).
 2. Unzip it into a folder named `SeriesChecklist_<version>` inside Jellyfin's `plugins` directory (for example
-   `/var/lib/jellyfin/plugins/SeriesChecklist_1.2.0.0/` on Linux).
+   `/var/lib/jellyfin/plugins/SeriesChecklist_1.3.0.0/` on Linux).
 3. Make sure the Jellyfin user owns the folder.
 4. Restart Jellyfin.
 
@@ -101,6 +122,10 @@ Dashboard → Series Checklist, below the shopping list:
 | --- | --- | --- |
 | Show the series row on movie pages | On | Turns off the movie and actor rows and the top-bar button (reload the browser afterwards). The "What we're missing" page still works at `/SeriesChecklist/MissingPage`. |
 | Digital copy tag | `Apple TV` | Movies with this tag count as **Digital only** instead of **Have it**. Leave it empty to count everything as owned. |
+| Show an Amazon link on movies you don't have | On | Adds the Amazon links described above. |
+| Format to look for | DVD | DVD, Blu-ray, 4K UHD or Any. |
+| Amazon store | `www.amazon.com` | The Amazon site to search, such as `www.amazon.co.uk`. |
+| Amazon Associates tracking ID | empty | Your affiliate tag. Empty gives plain links and no disclosure. |
 | TMDb language | `en-US` | Language for titles. |
 | TMDb API key | empty | Optional. Empty uses the key built into Jellyfin's own TMDb metadata provider. |
 
@@ -131,6 +156,7 @@ Jellyfin, including on a phone.
 | `GET /SeriesChecklist/Item/{itemId}` | Signed-in user | The series for a movie, or the filmography for a person (`Kind` is `series` or `person`). Returns 204 when there's nothing to show. |
 | `GET /SeriesChecklist/All` | Signed-in user | Every series with at least one movie in the library, series with gaps first. |
 | `GET /SeriesChecklist/Missing?minActorMovies=3` | Signed-in user | Every missing movie from series you've started and from actors you collect, with the series and actors each one belongs to. |
+| `GET /SeriesChecklist/Shop` | Signed-in user | The Amazon link settings the pages use. |
 | `POST /SeriesChecklist/ClearCache` | Admin | Clears the TMDb cache. |
 | `GET /SeriesChecklist/MissingPage` | Anyone | The "What we're missing" page (static HTML, no data until you sign in). |
 | `GET /SeriesChecklist/checklist.js` | Anyone | The web-client script. |
@@ -158,6 +184,8 @@ reads its settings from `deploy.env`.
 
 ## Changelog
 
+- **1.3.0.0**: Amazon links on every movie you don't have, with a choice of format and store and an optional
+  Amazon Associates tracking ID (with the required disclosure).
 - **1.2.0.0**: "What we're missing" page for every user, with All, series, actor, genre and decade views, search,
   filters and copy. Checklist button in the top bar.
 - **1.1.0.0**: Actor pages list the actor's movies. **Only what I need** and **Copy need list** buttons on each row.

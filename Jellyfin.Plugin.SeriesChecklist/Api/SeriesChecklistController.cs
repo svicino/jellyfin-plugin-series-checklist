@@ -46,6 +46,24 @@ public class SeriesChecklistController : ControllerBase
     public async Task<ActionResult<List<SeriesResult>>> GetAll(CancellationToken ct)
         => Ok(await _checklist.GetAllAsync(ct).ConfigureAwait(false));
 
+    /// <summary>Settings the pages need to build store links.</summary>
+    [HttpGet("Shop")]
+    [Authorize]
+    public ActionResult<ShopSettings> GetShop()
+    {
+        var config = Plugin.Instance?.Configuration;
+        var domain = (config?.AmazonDomain ?? string.Empty).Trim().Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase).Replace("http://", string.Empty, StringComparison.OrdinalIgnoreCase).TrimEnd('/');
+        var valid = System.Text.RegularExpressions.Regex.IsMatch(domain, @"^(www\.)?amazon\.[a-z.]{2,10}$");
+        var tag = (config?.AmazonTag ?? string.Empty).Trim();
+        return Ok(new ShopSettings
+        {
+            Amazon = (config?.AmazonLinks ?? false) && valid,
+            AmazonDomain = valid ? domain : "www.amazon.com",
+            AmazonTag = System.Text.RegularExpressions.Regex.IsMatch(tag, @"^[A-Za-z0-9-]{1,64}$") ? tag : string.Empty,
+            AmazonFormat = config?.AmazonFormat ?? "DVD"
+        });
+    }
+
     [HttpPost("ClearCache")]
     [Authorize(Policy = "RequiresElevation")]
     public ActionResult ClearCache()
@@ -72,4 +90,12 @@ public class SeriesChecklistController : ControllerBase
         Response.Headers.CacheControl = "no-cache";
         return File(stream, contentType);
     }
+}
+
+public sealed class ShopSettings
+{
+    public bool Amazon { get; set; }
+    public string AmazonDomain { get; set; } = "www.amazon.com";
+    public string AmazonTag { get; set; } = string.Empty;
+    public string AmazonFormat { get; set; } = "DVD";
 }

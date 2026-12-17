@@ -43,6 +43,26 @@
         return null;
     }
 
+    var shopPromise = null;
+    function fetchShop() {
+        if (shopPromise) return shopPromise;
+        var t = token();
+        shopPromise = fetch(serverRoot() + 'SeriesChecklist/Shop', {
+            headers: { 'Authorization': 'MediaBrowser Token="' + t + '"' }
+        }).then(function (r) { return r.ok ? r.json() : { Amazon: false }; })
+            .catch(function () { shopPromise = null; return { Amazon: false }; });
+        return shopPromise;
+    }
+
+    var AMAZON_FORMATS = { 'DVD': 'DVD', 'Blu-ray': 'Blu-ray', '4K': '4K UHD' };
+    function amazonUrl(shop, m) {
+        var format = AMAZON_FORMATS[shop.AmazonFormat] || '';
+        var q = m.Title + (m.Year ? ' ' + m.Year : '') + (format ? ' ' + format : '');
+        var url = 'https://' + shop.AmazonDomain + '/s?k=' + encodeURIComponent(q).replace(/%20/g, '+') + '&i=movies-tv';
+        if (shop.AmazonTag) url += '&tag=' + encodeURIComponent(shop.AmazonTag);
+        return url;
+    }
+
     function fetchSeries(itemId) {
         if (cache[itemId]) return cache[itemId];
         var t = token();
@@ -52,6 +72,9 @@
         }).then(function (r) {
             if (r.status === 204 || !r.ok) return null;
             return r.json();
+        }).then(function (data) {
+            if (!data) return null;
+            return fetchShop().then(function (shop) { data.Shop = shop; return data; });
         }).catch(function () {
             delete cache[itemId];
             return null;
@@ -76,7 +99,11 @@
             '.seriesChecklistHead h2{margin:0}',
             '.seriesChecklistSummary{opacity:.75;font-size:.95em}',
             '.seriesChecklistRow{display:flex;gap:1em;overflow-x:auto;padding:.2em .1em 1em;scrollbar-width:thin}',
-            '.seriesChecklistCard{flex:0 0 auto;width:8.5em;color:inherit;text-decoration:none;position:relative}',
+            '.seriesChecklistCard{flex:0 0 auto;width:8.5em;position:relative}',
+            '.seriesChecklistLink{display:block;color:inherit;text-decoration:none}',
+            '.seriesChecklistBuy{display:inline-block;margin-top:.35em;font-size:.78em;font-weight:600;color:#ff9900;text-decoration:none}',
+            '.seriesChecklistBuy:hover{text-decoration:underline}',
+            '.seriesChecklistDisclosure{opacity:.55;font-size:.75em;margin-top:-.4em}',
             '.seriesChecklistPoster{width:100%;aspect-ratio:2/3;border-radius:.3em;background:#222 center/cover no-repeat;position:relative;overflow:hidden;box-shadow:0 .1em .4em rgba(0,0,0,.4)}',
             '.seriesChecklistCard.missing .seriesChecklistPoster,.seriesChecklistCard.unreleased .seriesChecklistPoster{filter:grayscale(.85) brightness(.6)}',
             '.seriesChecklistCard.current .seriesChecklistPoster{outline:3px solid #00a4dc;outline-offset:2px}',
@@ -155,8 +182,12 @@
         tools.appendChild(copy);
         head.appendChild(tools);
 
+        var shop = data.Shop || { Amazon: false };
+        var hasBuy = false;
         data.Movies.forEach(function (m, idx) {
-            var card = el('a', 'seriesChecklistCard ' + m.Status + (m.IsCurrent ? ' current' : ''));
+            var wrapper = el('div', 'seriesChecklistCard ' + m.Status + (m.IsCurrent ? ' current' : ''));
+            var card = el('a', 'seriesChecklistLink');
+            wrapper.appendChild(card);
             if (m.ItemId) {
                 card.href = '#/details?id=' + m.ItemId;
             } else {
@@ -181,10 +212,22 @@
                 role.title = m.Character;
                 card.appendChild(role);
             }
-            row.appendChild(card);
+            if (shop.Amazon && m.Status !== 'owned') {
+                var buy = el('a', 'seriesChecklistBuy', 'Amazon \u2197');
+                buy.href = amazonUrl(shop, m);
+                buy.target = '_blank';
+                buy.rel = shop.AmazonTag ? 'noopener sponsored' : 'noopener';
+                buy.title = 'Look for ' + m.Title + ' on Amazon';
+                wrapper.appendChild(buy);
+                hasBuy = true;
+            }
+            row.appendChild(wrapper);
         });
         section.appendChild(row);
         section.appendChild(el('div', 'seriesChecklistEmpty', 'Nothing to buy here.'));
+        if (hasBuy && shop.AmazonTag) {
+            section.appendChild(el('div', 'seriesChecklistDisclosure', 'As an Amazon Associate, the owner of this server earns from qualifying purchases.'));
+        }
 
         var content = page.querySelector('.detailPageContent') || page;
         var anchor = content.querySelector('#castCollapsible, .peopleSection, #specialsCollapsible, .moreLikeThisSection, #similarCollapsible');

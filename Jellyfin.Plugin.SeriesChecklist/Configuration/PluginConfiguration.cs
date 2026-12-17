@@ -15,4 +15,16 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets the TMDb metadata language.</summary>
     public string Language { get; set; } = "en-US";
+
+    /// <summary>Gets or sets a value indicating whether missing movies get an Amazon link.</summary>
+    public bool AmazonLinks { get; set; } = true;
+
+    /// <summary>Gets or sets the Amazon store host, for example www.amazon.com or www.amazon.co.uk.</summary>
+    public string AmazonDomain { get; set; } = "www.amazon.com";
+
+    /// <summary>Gets or sets the Amazon Associates tracking ID added to links. Empty gives plain links.</summary>
+    public string AmazonTag { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the format searched for: DVD, Blu-ray, 4K or Any.</summary>
+    public string AmazonFormat { get; set; } = "DVD";
 }

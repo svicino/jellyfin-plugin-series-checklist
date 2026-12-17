@@ -5,7 +5,7 @@
     <title>Series Checklist</title>
 </head>
 <body>
-    <div id="SeriesChecklistPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <div id="SeriesChecklistPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-select">
         <div data-role="content">
             <div class="content-primary">
                 <style>
@@ -55,6 +55,31 @@
                         <input is="emby-input" type="text" id="DigitalTag" label="Digital copy tag">
                         <div class="fieldDescription">Movies with this tag count as digital only, not as a disc you own. Leave empty to count everything as owned.</div>
                     </div>
+                    <h3 style="margin:1.5em 0 .6em">Amazon links</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="AmazonLinks">
+                            <span>Show an Amazon link on movies you don't have</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">The link searches Amazon for the title, year and format below.</div>
+                    </div>
+                    <div class="selectContainer">
+                        <select is="emby-select" id="AmazonFormat" label="Format to look for">
+                            <option value="DVD">DVD</option>
+                            <option value="Blu-ray">Blu-ray</option>
+                            <option value="4K">4K UHD</option>
+                            <option value="Any">Any</option>
+                        </select>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="AmazonDomain" label="Amazon store">
+                        <div class="fieldDescription">For example www.amazon.com, www.amazon.co.uk or www.amazon.ca.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="AmazonTag" label="Amazon Associates tracking ID (optional)">
+                        <div class="fieldDescription">Added to the links as your affiliate tag, for example yourname-20. When it's set, pages show "As an Amazon Associate, the owner of this server earns from qualifying purchases." Leave it empty for plain links.</div>
+                    </div>
+                    <h3 style="margin:1.5em 0 .6em">Metadata</h3>
                     <div class="inputContainer">
                         <input is="emby-input" type="text" id="Language" label="TMDb language">
                     </div>
@@ -73,6 +98,15 @@
                 var page = document.querySelector('#SeriesChecklistPage');
                 var LABELS = { owned: 'Have it', digital: 'Digital only', missing: 'Need it', unreleased: 'Not out yet' };
                 var data = [];
+                var shop = { Amazon: false };
+                var AMAZON_FORMATS = { 'DVD': 'DVD', 'Blu-ray': 'Blu-ray', '4K': '4K UHD' };
+                function amazonUrl(m) {
+                    var format = AMAZON_FORMATS[shop.AmazonFormat] || '';
+                    var q = m.Title + (m.Year ? ' ' + m.Year : '') + (format ? ' ' + format : '');
+                    var url = 'https://' + shop.AmazonDomain + '/s?k=' + encodeURIComponent(q).replace(/%20/g, '+') + '&i=movies-tv';
+                    if (shop.AmazonTag) url += '&tag=' + encodeURIComponent(shop.AmazonTag);
+                    return url;
+                }
 
                 function isGap(m) {
                     return m.Status === 'missing' || (m.Status === 'digital' && page.querySelector('#sclDigitalAsGap').checked);
@@ -111,6 +145,15 @@
                             if (m.ItemId) { a.href = '#/details?id=' + m.ItemId; }
                             else { a.href = 'https://www.themoviedb.org/movie/' + m.TmdbId; a.target = '_blank'; a.rel = 'noopener'; }
                             li.appendChild(a);
+                            if (shop.Amazon && m.Status !== 'owned') {
+                                var buy = document.createElement('a');
+                                buy.textContent = 'Amazon \u2197';
+                                buy.href = amazonUrl(m);
+                                buy.target = '_blank';
+                                buy.rel = shop.AmazonTag ? 'noopener sponsored' : 'noopener';
+                                buy.style.cssText = 'margin-left:.8em;color:#ff9900;font-size:.85em;font-weight:600;text-decoration:none';
+                                li.appendChild(buy);
+                            }
                             ol.appendChild(li);
                         });
                         box.appendChild(ol);
@@ -138,8 +181,12 @@
 
                 function load() {
                     page.querySelector('#sclStatus').textContent = 'Loading (the first run asks TMDb about every series and can take a few seconds)...';
-                    ApiClient.getJSON(ApiClient.getUrl('SeriesChecklist/All')).then(function (result) {
-                        data = result || [];
+                    Promise.all([
+                        ApiClient.getJSON(ApiClient.getUrl('SeriesChecklist/All')),
+                        ApiClient.getJSON(ApiClient.getUrl('SeriesChecklist/Shop')).catch(function () { return { Amazon: false }; })
+                    ]).then(function (results) {
+                        data = results[0] || [];
+                        shop = results[1] || { Amazon: false };
                         render();
                     }, function () {
                         page.querySelector('#sclStatus').textContent = 'Could not load the series list.';
@@ -152,6 +199,10 @@
                         page.querySelector('#DigitalTag').value = config.DigitalTag || '';
                         page.querySelector('#Language').value = config.Language || 'en-US';
                         page.querySelector('#TmdbApiKey').value = config.TmdbApiKey || '';
+                        page.querySelector('#AmazonLinks').checked = config.AmazonLinks;
+                        page.querySelector('#AmazonFormat').value = config.AmazonFormat || 'DVD';
+                        page.querySelector('#AmazonDomain').value = config.AmazonDomain || 'www.amazon.com';
+                        page.querySelector('#AmazonTag').value = config.AmazonTag || '';
                     });
                     load();
                 });
@@ -179,6 +230,10 @@
                         config.DigitalTag = page.querySelector('#DigitalTag').value.trim();
                         config.Language = page.querySelector('#Language').value.trim() || 'en-US';
                         config.TmdbApiKey = page.querySelector('#TmdbApiKey').value.trim();
+                        config.AmazonLinks = page.querySelector('#AmazonLinks').checked;
+                        config.AmazonFormat = page.querySelector('#AmazonFormat').value;
+                        config.AmazonDomain = page.querySelector('#AmazonDomain').value.trim() || 'www.amazon.com';
+                        config.AmazonTag = page.querySelector('#AmazonTag').value.trim();
                         ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
                             Dashboard.processPluginConfigurationUpdateResult(r);
                             load();

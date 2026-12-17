@@ -76,13 +76,19 @@ main { padding: 12px 0 48px; }
 .status a { color: var(--accent); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px 14px; }
-.card { text-decoration: none; display: block; min-width: 0; }
+.card { display: block; min-width: 0; }
+.card > a.cl { text-decoration: none; display: block; }
+.buy { color: #ff9900; font-weight: 600; font-size: .8em; text-decoration: none; white-space: nowrap; }
+.buy:hover { text-decoration: underline; }
+.card .buy { display: inline-block; margin-top: 4px; }
+.row .buy { flex: 0 0 auto; padding: 4px 8px; border: 1px solid rgba(255, 153, 0, .45); border-radius: 5px; }
+.disclosure { margin-top: 6px; }
 .poster {
     aspect-ratio: 2 / 3; border-radius: 6px; background: var(--panel-2) center / cover no-repeat;
     box-shadow: 0 2px 8px rgba(0, 0, 0, .45); position: relative; overflow: hidden;
 }
 .poster .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; text-align: center; color: var(--muted); font-size: .85em; }
-.card:hover .poster { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card > a.cl:hover .poster { outline: 2px solid var(--accent); outline-offset: 2px; }
 .badge { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: .72em; font-weight: 700; color: #fff; letter-spacing: .02em; }
 .badge.missing { background: var(--need); }
 .badge.digital { background: var(--digital); }
@@ -105,7 +111,8 @@ main { padding: 12px 0 48px; }
 .glink { color: var(--accent); font-size: .85em; text-decoration: none; margin-left: auto; }
 .glink:hover { text-decoration: underline; }
 .rows { border-top: 1px solid var(--line); }
-.row { display: flex; gap: 12px; align-items: center; padding: 8px 14px; text-decoration: none; }
+.row { display: flex; gap: 12px; align-items: center; padding: 8px 14px; }
+.row > a.rl { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; text-decoration: none; }
 .row + .row { border-top: 1px solid var(--line); }
 .row:hover { background: rgba(255, 255, 255, .03); }
 .thumb { flex: 0 0 auto; width: 40px; aspect-ratio: 2 / 3; border-radius: 3px; background: var(--panel-2) center / cover no-repeat; }
@@ -176,7 +183,8 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
     </div>
     <main id="main"><div class="status">Loading&hellip;</div></main>
     <footer>Series come from TMDb collections. Actors are the ones who star in several of our movies; their other movies are well-known ones (100+ votes on TMDb) where they have a leading role.
-        This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+        This product uses the TMDB API but is not endorsed or certified by TMDB.
+        <div class="disclosure hidden" id="disclosure">As an Amazon Associate, the owner of this server earns from qualifying purchases.</div></footer>
 </div>
 
 <script>
@@ -186,6 +194,24 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
     var VIEWS = ['all', 'series', 'actors', 'genres', 'decades'];
     var state = { view: 'all', search: '', actorMovies: false, digital: true, unreleased: false, sort: 'title', minActor: '3', expand: false };
     var data = null;
+    var shop = { Amazon: false };
+    var AMAZON_FORMATS = { 'DVD': 'DVD', 'Blu-ray': 'Blu-ray', '4K': '4K UHD' };
+    function amazonUrl(m) {
+        var format = AMAZON_FORMATS[shop.AmazonFormat] || '';
+        var q = m.Title + (m.Year ? ' ' + m.Year : '') + (format ? ' ' + format : '');
+        var url = 'https://' + shop.AmazonDomain + '/s?k=' + encodeURIComponent(q).replace(/%20/g, '+') + '&i=movies-tv';
+        if (shop.AmazonTag) url += '&tag=' + encodeURIComponent(shop.AmazonTag);
+        return url;
+    }
+    function buyLink(m) {
+        if (!shop.Amazon) return null;
+        var a = el('a', 'buy', 'Amazon \u2197');
+        a.href = amazonUrl(m);
+        a.target = '_blank';
+        a.rel = shop.AmazonTag ? 'noopener sponsored' : 'noopener';
+        a.title = 'Look for ' + m.Title + ' on Amazon';
+        return a;
+    }
     var $ = function (id) { return document.getElementById(id); };
 
     function load(key, fallback) {
@@ -234,8 +260,11 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
             });
         };
         var p = refresh ? fetch('ClearCache', { method: 'POST', headers: headers }).then(go, go) : go();
-        p.then(function (result) {
-            data = result;
+        var shopReq = fetch('Shop', { headers: headers }).then(function (r) { return r.ok ? r.json() : { Amazon: false }; }, function () { return { Amazon: false }; });
+        Promise.all([p, shopReq]).then(function (results) {
+            data = results[0];
+            shop = results[1] || { Amazon: false };
+            $('disclosure').classList.toggle('hidden', !(shop.Amazon && shop.AmazonTag));
             render();
         }).catch(function (e) {
             statusMessage(e.message === 'auth'
@@ -325,8 +354,10 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
     }
 
     function card(m) {
-        var a = el('a', 'card');
+        var wrap = el('div', 'card');
+        var a = el('a', 'cl');
         linkAttrs(a, m);
+        wrap.appendChild(a);
         var p = el('div', 'poster');
         if (m.PosterUrl) p.style.backgroundImage = 'url("' + m.PosterUrl + '")';
         else p.appendChild(el('span', 'ph', m.Title));
@@ -336,12 +367,16 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
         if (m.Year) a.appendChild(el('div', 'year', String(m.Year)));
         var why = whyText(m);
         if (why) { var w = el('div', 'why', why); w.title = why; a.appendChild(w); }
-        return a;
+        var buy = buyLink(m);
+        if (buy) wrap.appendChild(buy);
+        return wrap;
     }
 
     function row(m, view, extra) {
-        var a = el('a', 'row');
+        var wrap = el('div', 'row');
+        var a = el('a', 'rl');
         linkAttrs(a, m);
+        wrap.appendChild(a);
         var t = el('div', 'thumb');
         if (m.PosterUrl) t.style.backgroundImage = 'url("' + m.PosterUrl + '")';
         a.appendChild(t);
@@ -356,8 +391,10 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
         else sub = whyText(m);
         if (sub) { var s = el('div', 'rsub', sub); s.title = sub; main.appendChild(s); }
         a.appendChild(main);
-        a.appendChild(el('span', 'badge ' + m.Status, LABELS[m.Status]));
-        return a;
+        wrap.appendChild(el('span', 'badge ' + m.Status, LABELS[m.Status]));
+        var buy = buyLink(m);
+        if (buy) wrap.appendChild(buy);
+        return wrap;
     }
 
     function groupMeta(view, g) {
