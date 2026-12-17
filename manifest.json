@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "1.2.0.0",
+        "changelog": "New \"What we're missing\" page for every user (button in the top bar): every movie missing from series you've started and from actors you collect, viewable all at once or grouped by series, actor, genre or decade, with search, filters and a copy button.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svicino/jellyfin-plugin-series-checklist/releases/download/v1.2.0.0/series-checklist_1.2.0.0.zip",
+        "checksum": "f856e9866ca7535aebe84da51480995c",
+        "timestamp": "2026-12-17T18:00:00.0000000Z"
+      },
+      {
         "version": "1.1.0.0",
         "changelog": "Actor pages now list the actor's movies with Have it / Digital only / Need it. Rows get an Only what I need filter and a Copy need list button.",
         "targetAbi": "12.0.0.0",

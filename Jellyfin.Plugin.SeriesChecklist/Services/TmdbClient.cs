@@ -21,6 +21,7 @@ public sealed class TmdbPart
     [JsonPropertyName("release_date")] public string? ReleaseDate { get; set; }
     [JsonPropertyName("poster_path")] public string? PosterPath { get; set; }
     [JsonPropertyName("media_type")] public string? MediaType { get; set; }
+    [JsonPropertyName("genre_ids")] public List<int> GenreIds { get; set; } = new();
 }
 
 public sealed class TmdbCredits
@@ -37,6 +38,7 @@ public sealed class TmdbCastCredit
     [JsonPropertyName("character")] public string? Character { get; set; }
     [JsonPropertyName("genre_ids")] public List<int> GenreIds { get; set; } = new();
     [JsonPropertyName("vote_count")] public int VoteCount { get; set; }
+    [JsonPropertyName("order")] public int Order { get; set; }
 }
 
 internal sealed class TmdbMovie
@@ -56,7 +58,7 @@ public sealed class TmdbClient
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<TmdbClient> _logger;
     private readonly ConcurrentDictionary<string, (DateTime At, object? Value)> _cache = new();
-    private readonly SemaphoreSlim _throttle = new(4);
+    private readonly SemaphoreSlim _throttle = new(8);
 
     public TmdbClient(IHttpClientFactory httpClientFactory, ILogger<TmdbClient> logger)
     {

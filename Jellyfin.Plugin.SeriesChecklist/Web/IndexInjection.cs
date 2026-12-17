@@ -16,6 +16,7 @@ public class ServiceRegistrator : IPluginServiceRegistrator
     {
         serviceCollection.AddSingleton<TmdbClient>();
         serviceCollection.AddSingleton<ChecklistService>();
+        serviceCollection.AddSingleton<MissingService>();
         serviceCollection.AddTransient<IStartupFilter, IndexInjectionStartupFilter>();
     }
 }

@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>What We're Missing</title>
+<style>
+:root {
+    --bg: #101010;
+    --panel: #1b1b1b;
+    --panel-2: #242424;
+    --line: rgba(255, 255, 255, .09);
+    --text: #e8e8e8;
+    --muted: rgba(232, 232, 232, .62);
+    --accent: #00a4dc;
+    --need: #b02a37;
+    --digital: #2a5db0;
+    --soon: #555;
+    --radius: 8px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+
+.top {
+    position: sticky; top: 0; z-index: 5;
+    background: rgba(16, 16, 16, .94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+.bar { display: flex; align-items: center; gap: 12px; padding: 12px 0 8px; flex-wrap: wrap; }
+.back { text-decoration: none; color: var(--muted); font-size: .9em; white-space: nowrap; }
+.back:hover { color: var(--text); }
+h1 { margin: 0; font-size: 1.35em; font-weight: 600; letter-spacing: .01em; }
+.summary { color: var(--muted); font-size: .9em; }
+.actions { margin-left: auto; display: flex; gap: 8px; }
+.btn {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 12px; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { border-color: rgba(255, 255, 255, .25); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 0; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+    background: none; border: 0; border-bottom: 2px solid transparent;
+    padding: 8px 12px; cursor: pointer; color: var(--muted); white-space: nowrap;
+}
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.tab .n { font-size: .8em; opacity: .7; margin-left: 4px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 14px 0 4px; }
+.search {
+    flex: 1 1 220px; max-width: 360px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
+}
+.search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; }
+.field { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.hidden { display: none !important; }
+
+main { padding: 12px 0 48px; }
+.status { color: var(--muted); padding: 32px 0; text-align: center; }
+.status a { color: var(--accent); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px 14px; }
+.card { text-decoration: none; display: block; min-width: 0; }
+.poster {
+    aspect-ratio: 2 / 3; border-radius: 6px; background: var(--panel-2) center / cover no-repeat;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .45); position: relative; overflow: hidden;
+}
+.poster .ph { position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; text-align: center; color: var(--muted); font-size: .85em; }
+.card:hover .poster { outline: 2px solid var(--accent); outline-offset: 2px; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: .72em; font-weight: 700; color: #fff; letter-spacing: .02em; }
+.badge.missing { background: var(--need); }
+.badge.digital { background: var(--digital); }
+.badge.unreleased { background: var(--soon); color: #ddd; }
+.card .badge { margin-top: 7px; }
+.title { margin-top: 3px; font-size: .92em; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.year { color: var(--muted); font-size: .8em; }
+.why { color: var(--muted); font-size: .76em; margin-top: 3px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+.group { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 12px; }
+.group > summary {
+    list-style: none; cursor: pointer; padding: 12px 14px;
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+}
+.group > summary::-webkit-details-marker { display: none; }
+.group > summary::before { content: "\25B8"; color: var(--muted); width: 1em; transition: transform .15s; }
+.group[open] > summary::before { transform: rotate(90deg); }
+.gname { font-weight: 600; font-size: 1.05em; }
+.gmeta { color: var(--muted); font-size: .85em; }
+.glink { color: var(--accent); font-size: .85em; text-decoration: none; margin-left: auto; }
+.glink:hover { text-decoration: underline; }
+.rows { border-top: 1px solid var(--line); }
+.row { display: flex; gap: 12px; align-items: center; padding: 8px 14px; text-decoration: none; }
+.row + .row { border-top: 1px solid var(--line); }
+.row:hover { background: rgba(255, 255, 255, .03); }
+.thumb { flex: 0 0 auto; width: 40px; aspect-ratio: 2 / 3; border-radius: 3px; background: var(--panel-2) center / cover no-repeat; }
+.rmain { min-width: 0; flex: 1; }
+.rtitle { font-size: .95em; }
+.rtitle .num { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.rsub { color: var(--muted); font-size: .8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .badge { flex: 0 0 auto; }
+
+footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
+
+@media (max-width: 600px) {
+    .bar { gap: 8px; }
+    .actions { margin-left: 0; width: 100%; }
+    .actions .btn { flex: 1; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; }
+    .search { max-width: none; }
+    .glink { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+    <div class="wrap">
+        <div class="bar">
+            <a class="back" href="../web/">&larr; Jellyfin</a>
+            <h1>What we're missing</h1>
+            <span class="summary" id="summary"></span>
+            <div class="actions">
+                <button class="btn primary" id="copy" type="button">Copy this list</button>
+                <button class="btn" id="refresh" type="button" title="Ask TMDb again instead of using saved answers">Refresh</button>
+            </div>
+        </div>
+        <nav class="tabs" role="tablist" id="tabs">
+            <button class="tab" role="tab" data-view="all">All<span class="n"></span></button>
+            <button class="tab" role="tab" data-view="series">By series<span class="n"></span></button>
+            <button class="tab" role="tab" data-view="actors">By actor<span class="n"></span></button>
+            <button class="tab" role="tab" data-view="genres">By genre<span class="n"></span></button>
+            <button class="tab" role="tab" data-view="decades">By decade<span class="n"></span></button>
+        </nav>
+    </div>
+</header>
+
+<div class="wrap">
+    <div class="controls">
+        <input class="search" id="search" type="search" placeholder="Search titles, series, actors" aria-label="Search">
+        <label class="check" id="actorMoviesField"><input type="checkbox" id="actorMovies"> Include actors' other movies</label>
+        <label class="check"><input type="checkbox" id="digital" checked> Digital-only copies</label>
+        <label class="check"><input type="checkbox" id="unreleased"> Not out yet</label>
+        <label class="field" id="sortField">Sort
+            <select id="sort">
+                <option value="title">Title</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="links">Most connections</option>
+            </select>
+        </label>
+        <label class="field" id="minField">Actors in at least
+            <select id="minActor">
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+            </select>
+            of our movies
+        </label>
+        <label class="check" id="expandField"><input type="checkbox" id="expand"> Expand all</label>
+    </div>
+    <main id="main"><div class="status">Loading&hellip;</div></main>
+    <footer>Series come from TMDb collections. Actors are the ones who star in several of our movies; their other movies are well-known ones (100+ votes on TMDb) where they have a leading role.
+        This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    var LABELS = { missing: 'Need it', digital: 'Digital only', unreleased: 'Not out yet' };
+    var VIEWS = ['all', 'series', 'actors', 'genres', 'decades'];
+    var state = { view: 'all', search: '', actorMovies: false, digital: true, unreleased: false, sort: 'title', minActor: '3', expand: false };
+    var data = null;
+    var $ = function (id) { return document.getElementById(id); };
+
+    function load(key, fallback) {
+        try { var v = localStorage.getItem('seriesChecklist.' + key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+    }
+    function save(key, value) {
+        try { localStorage.setItem('seriesChecklist.' + key, JSON.stringify(value)); } catch (e) { /* private mode */ }
+    }
+
+    function token() {
+        try {
+            var creds = JSON.parse(localStorage.getItem('jellyfin_credentials') || '{}');
+            var server = (creds.Servers || []).find(function (s) { return s.AccessToken; });
+            return server ? server.AccessToken : null;
+        } catch (e) { return null; }
+    }
+
+    function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text != null) n.textContent = text;
+        return n;
+    }
+
+    function statusMessage(html) {
+        var main = $('main');
+        main.innerHTML = '';
+        var s = el('div', 'status');
+        s.innerHTML = html;
+        main.appendChild(s);
+    }
+
+    function fetchData(refresh) {
+        var t = token();
+        if (!t) {
+            statusMessage('Sign in to Jellyfin in this browser first, then come back. <a href="../web/">Open Jellyfin</a>');
+            return;
+        }
+        var headers = { Authorization: 'MediaBrowser Token="' + t + '"' };
+        statusMessage('Loading. The first time, this asks TMDb about every series and actor, which can take a little while&hellip;');
+        var go = function () {
+            return fetch('Missing?minActorMovies=' + encodeURIComponent(state.minActor), { headers: headers }).then(function (r) {
+                if (r.status === 401) throw new Error('auth');
+                if (!r.ok) throw new Error('http');
+                return r.json();
+            });
+        };
+        var p = refresh ? fetch('ClearCache', { method: 'POST', headers: headers }).then(go, go) : go();
+        p.then(function (result) {
+            data = result;
+            render();
+        }).catch(function (e) {
+            statusMessage(e.message === 'auth'
+                ? 'Your Jellyfin session has expired. <a href="../web/">Sign in again</a>, then reload this page.'
+                : 'Could not load the list. Try Refresh.');
+        });
+    }
+
+    // ---- filtering and grouping ----
+    function visible(view) {
+        var q = state.search.trim().toLowerCase();
+        var v = view || state.view;
+        var seriesOnly = v === 'series' || (v !== 'actors' && !state.actorMovies);
+        return data.Movies.filter(function (m) {
+            if (seriesOnly && !m.Series.length) return false;
+            if (v === 'actors' && !m.Actors.length) return false;
+            if (m.Status === 'digital' && !state.digital) return false;
+            if (m.Status === 'unreleased' && !state.unreleased) return false;
+            if (!q) return true;
+            if (m.Title.toLowerCase().indexOf(q) >= 0) return true;
+            if (m.Series.some(function (s) { return s.Name.toLowerCase().indexOf(q) >= 0; })) return true;
+            return m.Actors.some(function (a) { return a.Name.toLowerCase().indexOf(q) >= 0; });
+        });
+    }
+
+    function byTitle(a, b) { return a.Title.localeCompare(b.Title, undefined, { sensitivity: 'base' }); }
+    function byDate(a, b) { return (a.ReleaseDate || '9999').localeCompare(b.ReleaseDate || '9999') || byTitle(a, b); }
+    function links(m) { return m.Series.length + m.Actors.length; }
+
+    function sortMovies(list) {
+        var s = list.slice();
+        if (state.sort === 'newest') s.sort(function (a, b) { return byDate(b, a); });
+        else if (state.sort === 'oldest') s.sort(byDate);
+        else if (state.sort === 'links') s.sort(function (a, b) { return links(b) - links(a) || byTitle(a, b); });
+        else s.sort(byTitle);
+        return s;
+    }
+
+    function groups(view, movies) {
+        var map = new Map();
+        function add(key, meta, movie, extra) {
+            if (!map.has(key)) map.set(key, { key: key, meta: meta, items: [] });
+            map.get(key).items.push({ movie: movie, extra: extra });
+        }
+        movies.forEach(function (m) {
+            if (view === 'series') {
+                m.Series.forEach(function (s) { add('s' + s.Id, s, m, s); });
+            } else if (view === 'actors') {
+                m.Actors.forEach(function (a) { add('a' + a.Name, a, m, a); });
+            } else if (view === 'genres') {
+                (m.Genres.length ? m.Genres : ['Other']).forEach(function (g) { add(g, { Name: g }, m); });
+            } else if (view === 'decades') {
+                var d = m.Year ? Math.floor(m.Year / 10) * 10 + 's' : 'No date yet';
+                add(d, { Name: d }, m);
+            }
+        });
+        var list = Array.from(map.values());
+        list.forEach(function (g) {
+            g.items.sort(function (a, b) {
+                if (view === 'series') return a.extra.Position - b.extra.Position;
+                return byDate(a.movie, b.movie);
+            });
+        });
+        if (view === 'series') list.sort(function (a, b) { return a.meta.Name.localeCompare(b.meta.Name); });
+        else if (view === 'decades') list.sort(function (a, b) { return b.key.localeCompare(a.key); });
+        else if (view === 'actors') {
+            // Actors we collect most come first.
+            var inLib = function (g) { var a = data.Actors.find(function (x) { return x.Name === g.meta.Name; }); return a ? a.InLibrary : 0; };
+            list.sort(function (a, b) { return inLib(b) - inLib(a) || a.meta.Name.localeCompare(b.meta.Name); });
+        }
+        else list.sort(function (a, b) { return b.items.length - a.items.length || a.meta.Name.localeCompare(b.meta.Name); });
+        return list;
+    }
+
+    // ---- rendering ----
+    function href(m) {
+        return m.ItemId ? '../web/#/details?id=' + m.ItemId : 'https://www.themoviedb.org/movie/' + m.TmdbId;
+    }
+    function linkAttrs(a, m) {
+        a.href = href(m);
+        if (!m.ItemId) { a.target = '_blank'; a.rel = 'noopener'; }
+    }
+    function whyText(m) {
+        var bits = m.Series.map(function (s) { return '#' + s.Position + ' of ' + s.Total + ' in ' + s.Name; });
+        if (m.Actors.length) bits.push(m.Actors.map(function (a) { return a.Name; }).join(', '));
+        return bits.join(' · ');
+    }
+
+    function card(m) {
+        var a = el('a', 'card');
+        linkAttrs(a, m);
+        var p = el('div', 'poster');
+        if (m.PosterUrl) p.style.backgroundImage = 'url("' + m.PosterUrl + '")';
+        else p.appendChild(el('span', 'ph', m.Title));
+        a.appendChild(p);
+        a.appendChild(el('span', 'badge ' + m.Status, LABELS[m.Status]));
+        a.appendChild(el('div', 'title', m.Title));
+        if (m.Year) a.appendChild(el('div', 'year', String(m.Year)));
+        var why = whyText(m);
+        if (why) { var w = el('div', 'why', why); w.title = why; a.appendChild(w); }
+        return a;
+    }
+
+    function row(m, view, extra) {
+        var a = el('a', 'row');
+        linkAttrs(a, m);
+        var t = el('div', 'thumb');
+        if (m.PosterUrl) t.style.backgroundImage = 'url("' + m.PosterUrl + '")';
+        a.appendChild(t);
+        var main = el('div', 'rmain');
+        var title = el('div', 'rtitle');
+        if (view === 'series') title.appendChild(el('span', 'num', '#' + extra.Position));
+        title.appendChild(document.createTextNode(m.Title + (m.Year ? ' (' + m.Year + ')' : '')));
+        main.appendChild(title);
+        var sub;
+        if (view === 'actors') sub = extra.Character ? 'as ' + extra.Character : '';
+        else if (view === 'series') sub = m.Actors.map(function (x) { return x.Name; }).join(', ');
+        else sub = whyText(m);
+        if (sub) { var s = el('div', 'rsub', sub); s.title = sub; main.appendChild(s); }
+        a.appendChild(main);
+        a.appendChild(el('span', 'badge ' + m.Status, LABELS[m.Status]));
+        return a;
+    }
+
+    function groupMeta(view, g) {
+        var n = g.items.length + ' to get';
+        if (view === 'series') {
+            var s = data.Series.find(function (x) { return x.Id === g.meta.Id; });
+            if (s) n = 'have ' + s.Owned + ' of ' + s.Total + ' · ' + n;
+        } else if (view === 'actors') {
+            var a = data.Actors.find(function (x) { return x.Name === g.meta.Name; });
+            if (a) n = a.InLibrary + ' of their movies here · ' + n;
+        }
+        return n;
+    }
+
+    function render() {
+        if (!data) return;
+        var movies = visible();
+        var main = $('main');
+        main.innerHTML = '';
+
+        var need = movies.filter(function (m) { return m.Status === 'missing'; }).length;
+        var dig = movies.filter(function (m) { return m.Status === 'digital'; }).length;
+        $('summary').textContent = need + ' to buy' + (dig ? ', ' + dig + ' digital only' : '');
+
+        document.querySelectorAll('.tab').forEach(function (t) {
+            var v = t.getAttribute('data-view');
+            t.setAttribute('aria-selected', v === state.view ? 'true' : 'false');
+            t.querySelector('.n').textContent = v === 'all' ? visible('all').length : groups(v, visible(v)).length;
+        });
+        $('sortField').classList.toggle('hidden', state.view !== 'all');
+        $('minField').classList.toggle('hidden', state.view !== 'actors');
+        $('expandField').classList.toggle('hidden', state.view === 'all');
+        $('actorMoviesField').classList.toggle('hidden', state.view === 'series' || state.view === 'actors');
+
+        if (!movies.length) {
+            statusMessage(state.search ? 'Nothing matches that search.' : 'Nothing missing. Nice.');
+            return;
+        }
+
+        if (state.view === 'all') {
+            var grid = el('div', 'grid');
+            sortMovies(movies).forEach(function (m) { grid.appendChild(card(m)); });
+            main.appendChild(grid);
+            return;
+        }
+
+        var list = groups(state.view, movies);
+        if (!list.length) {
+            statusMessage(state.view === 'actors'
+                ? 'No actors star in that many of your movies. Try a lower number.'
+                : 'Nothing to show here.');
+            return;
+        }
+        var open = state.expand || !!state.search.trim() || list.length <= 3;
+        list.forEach(function (g) {
+            var d = el('details', 'group');
+            d.open = open;
+            var s = el('summary');
+            s.appendChild(el('span', 'gname', g.meta.Name));
+            s.appendChild(el('span', 'gmeta', groupMeta(state.view, g)));
+            if (state.view === 'actors') {
+                var a = data.Actors.find(function (x) { return x.Name === g.meta.Name; });
+                if (a && a.ItemId) {
+                    var l = el('a', 'glink', 'Their page');
+                    l.href = '../web/#/details?id=' + a.ItemId;
+                    l.addEventListener('click', function (e) { e.stopPropagation(); });
+                    s.appendChild(l);
+                }
+            }
+            d.appendChild(s);
+            // Build rows when first opened, so big lists stay fast.
+            var built = false;
+            var build = function () {
+                if (built) return;
+                built = true;
+                var rows = el('div', 'rows');
+                g.items.forEach(function (it) { rows.appendChild(row(it.movie, state.view, it.extra)); });
+                d.appendChild(rows);
+            };
+            if (d.open) build();
+            d.addEventListener('toggle', function () { if (d.open) build(); });
+            main.appendChild(d);
+        });
+    }
+
+    function copyText() {
+        if (!data) return '';
+        var movies = visible();
+        var line = function (m, prefix) {
+            return '  ' + (prefix || '') + m.Title + (m.Year ? ' (' + m.Year + ')' : '') + (m.Status === 'digital' ? ' [have digital]' : '') + (m.Status === 'unreleased' ? ' [not out yet]' : '');
+        };
+        if (state.view === 'all') {
+            return "What we're missing\n" + sortMovies(movies).map(function (m) { return line(m); }).join('\n');
+        }
+        return groups(state.view, movies).map(function (g) {
+            return g.meta.Name + '\n' + g.items.map(function (it) {
+                return line(it.movie, state.view === 'series' ? '#' + it.extra.Position + ' ' : '');
+            }).join('\n');
+        }).join('\n\n');
+    }
+
+    // ---- wiring ----
+    function setView(v) {
+        if (VIEWS.indexOf(v) < 0) v = 'all';
+        state.view = v;
+        save('view', v);
+        if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+        render();
+    }
+
+    state.view = VIEWS.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : load('view', 'all');
+    state.digital = load('digital', true);
+    state.actorMovies = load('actorMovies', false);
+    $('actorMovies').checked = state.actorMovies;
+    state.unreleased = load('unreleased', false);
+    state.sort = load('sort', 'title');
+    state.minActor = String(load('minActor', '3'));
+    $('digital').checked = state.digital;
+    $('unreleased').checked = state.unreleased;
+    $('sort').value = state.sort;
+    $('minActor').value = state.minActor;
+
+    document.querySelectorAll('.tab').forEach(function (t) {
+        t.addEventListener('click', function () { setView(t.getAttribute('data-view')); });
+    });
+    window.addEventListener('hashchange', function () { setView(location.hash.slice(1)); });
+    var timer;
+    $('search').addEventListener('input', function (e) {
+        clearTimeout(timer);
+        timer = setTimeout(function () { state.search = e.target.value; render(); }, 150);
+    });
+    $('actorMovies').addEventListener('change', function (e) { state.actorMovies = e.target.checked; save('actorMovies', state.actorMovies); render(); });
+    $('digital').addEventListener('change', function (e) { state.digital = e.target.checked; save('digital', state.digital); render(); });
+    $('unreleased').addEventListener('change', function (e) { state.unreleased = e.target.checked; save('unreleased', state.unreleased); render(); });
+    $('sort').addEventListener('change', function (e) { state.sort = e.target.value; save('sort', state.sort); render(); });
+    $('expand').addEventListener('change', function (e) { state.expand = e.target.checked; render(); });
+    $('minActor').addEventListener('change', function (e) { state.minActor = e.target.value; save('minActor', state.minActor); fetchData(false); });
+    $('refresh').addEventListener('click', function () { fetchData(true); });
+    $('copy').addEventListener('click', function () {
+        var text = copyText();
+        var btn = $('copy');
+        var ok = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy this list'; }, 1500); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(ok, function () { window.prompt('Copy the list:', text); });
+        } else {
+            window.prompt('Copy the list:', text);
+        }
+    });
+
+    history.replaceState(null, '', '#' + state.view);
+    fetchData(false);
+})();
+</script>
+</body>
+</html>

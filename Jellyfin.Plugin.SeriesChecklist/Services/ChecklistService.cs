@@ -185,7 +185,7 @@ public sealed class ChecklistService
     }
 
     /// <summary>Leaves out documentaries, appearances as themselves, uncredited or unnamed bits, barely-known titles and rumoured projects with no date.</summary>
-    private static bool IsRealRole(TmdbCastCredit credit)
+    internal static bool IsRealRole(TmdbCastCredit credit)
     {
         const int Documentary = 99;
         if (credit.GenreIds.Contains(Documentary) || string.IsNullOrEmpty(credit.ReleaseDate))
@@ -239,7 +239,7 @@ public sealed class ChecklistService
     }
 
     /// <summary>TMDb movie id -> library movie. A physical copy wins over a digital-tagged one.</summary>
-    private Dictionary<string, BaseItem> BuildLibraryIndex()
+    internal Dictionary<string, BaseItem> BuildLibraryIndex()
     {
         var digitalTag = Plugin.Instance?.Configuration.DigitalTag ?? string.Empty;
         var movies = _libraryManager.GetItemList(new InternalItemsQuery
@@ -269,6 +269,6 @@ public sealed class ChecklistService
         return index;
     }
 
-    private static DateTime? ParseDate(string? value)
+    internal static DateTime? ParseDate(string? value)
         => DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out var d) ? d : null;
 }

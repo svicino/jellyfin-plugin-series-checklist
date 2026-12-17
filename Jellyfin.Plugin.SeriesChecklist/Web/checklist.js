@@ -89,7 +89,7 @@
             '.seriesChecklistTitle{margin-top:.3em;font-size:.9em;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
             '.seriesChecklistYear{opacity:.65;font-size:.8em}',
             '.seriesChecklistRole{opacity:.65;font-size:.8em;font-style:italic;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
-            '.seriesChecklistTools{display:flex;gap:.5em;margin-left:auto}',
+            '.seriesChecklistTools{display:flex;flex-wrap:wrap;gap:.5em;margin-left:auto}',
             '.seriesChecklistTools button{background:rgba(255,255,255,.08);color:inherit;border:1px solid rgba(255,255,255,.2);border-radius:.3em;padding:.3em .7em;font:inherit;font-size:.85em;cursor:pointer}',
             '.seriesChecklistTools button[aria-pressed=true]{background:#00a4dc;border-color:#00a4dc;color:#fff}',
             '.seriesChecklistRow.onlyNeed .seriesChecklistCard:not(.missing):not(.digital){display:none}',
@@ -147,6 +147,10 @@
                 window.prompt('Copy the list:', text);
             }
         });
+        var all = el('a', null, 'Everything we\u2019re missing');
+        all.href = missingPageUrl() + (isPerson ? '#actors' : '#series');
+        all.style.cssText = 'align-self:center;color:#00a4dc;font-size:.85em;text-decoration:none;margin-right:.3em';
+        tools.appendChild(all);
         tools.appendChild(filter);
         tools.appendChild(copy);
         head.appendChild(tools);
@@ -191,8 +195,57 @@
         }
     }
 
+    function missingPageUrl() {
+        return serverRoot() + 'SeriesChecklist/MissingPage';
+    }
+
+    // A button in Jellyfin's top bar that opens the "What we're missing" page.
+    var LIST_ICON = 'M14 10H2v2h12zm0-4H2v2h12zM2 16h8v-2H2zm19.5-4.5L23 13l-6.99 7-4.51-4.5L13 14l3.01 3z';
+    function shown(node) {
+        if (!node) return false;
+        var r = node.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+    }
+    function addHeaderButton() {
+        var existing = document.querySelectorAll('.seriesChecklistHeaderButton');
+        for (var i = 0; i < existing.length; i++) if (shown(existing[i])) return;
+        if (!token()) return;
+
+        // Jellyfin 12 (React/MUI top bar): copy the Search button so it looks native.
+        var searchIcon = document.querySelector('header [data-testid="SearchIcon"]');
+        var search = searchIcon && searchIcon.closest('a,button');
+        if (shown(search)) {
+            var btn = document.createElement('a');
+            btn.className = search.className + ' seriesChecklistHeaderButton';
+            btn.innerHTML = search.innerHTML;
+            var svg = btn.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('data-testid');
+                svg.innerHTML = '<path d="' + LIST_ICON + '"></path>';
+            }
+            btn.href = missingPageUrl();
+            btn.title = "What we're missing";
+            btn.setAttribute('aria-label', "What we're missing");
+            search.parentNode.insertBefore(btn, search);
+            return;
+        }
+
+        // Older web clients.
+        var right = document.querySelector('.skinHeader .headerRight');
+        if (!shown(right)) return;
+        var a = el('a', 'headerButton headerButtonRight paper-icon-button-light seriesChecklistHeaderButton');
+        a.href = missingPageUrl();
+        a.title = "What we're missing";
+        a.setAttribute('aria-label', "What we're missing");
+        a.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;color:inherit';
+        a.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="' + LIST_ICON + '"></path></svg>';
+        var legacySearch = right.querySelector('.headerSearchButton');
+        right.insertBefore(a, legacySearch || right.firstChild);
+    }
+
     var inflight = null;
     function check() {
+        addHeaderButton();
         var itemId = currentItemId();
         if (!itemId || inflight === itemId) return;
         var page = visibleDetailPage();
