@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "1.5.0.0",
+        "changelog": "TV shows: show and season pages list every season, marked Have it, partial (8 of 13 episodes), Need it or Not out yet, with the missing episodes of the season you're on and Amazon links. The same appears in TV and phone app descriptions, and the What we're missing page has a TV seasons tab. Swiftfin is now recognised however it identifies itself, API-key tools always get the real description, and the added text is stripped from any item update.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svicino/jellyfin-plugin-series-checklist/releases/download/v1.5.0.0/series-checklist_1.5.0.0.zip",
+        "checksum": "7795055bedb26ae1903ad71afe6fb9a8",
+        "timestamp": "2026-12-18T18:00:00.0000000Z"
+      },
+      {
         "version": "1.4.0.0",
         "changelog": "TV and phone apps that can't show the series row (Swiftfin, Android TV, the phone apps) now get the series checklist at the top of a movie's description, and an actor's missing movies at the top of their biography. Only the response is changed; nothing is saved to your library. Can be turned off in the settings.",
         "targetAbi": "12.0.0.0",

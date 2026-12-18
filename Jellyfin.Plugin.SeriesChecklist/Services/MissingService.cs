@@ -53,8 +53,20 @@ public sealed class MissingActorSummary
     public int InLibrary { get; set; }
 }
 
+public sealed class MissingShow
+{
+    public string Name { get; set; } = string.Empty;
+    public string? ItemId { get; set; }
+    public int SeasonsComplete { get; set; }
+    public int SeasonsReleased { get; set; }
+
+    /// <summary>Gets or sets the seasons not fully in the library (partial, missing, unreleased).</summary>
+    public List<SeriesEntry> Seasons { get; set; } = new();
+}
+
 public sealed class MissingResult
 {
+    public List<MissingShow> Tv { get; set; } = new();
     public DateTime GeneratedAt { get; set; }
     public int MinActorMovies { get; set; }
     public List<MissingMovie> Movies { get; set; } = new();
@@ -286,6 +298,39 @@ public sealed class MissingService
                 }
             }
         }
+
+        // TV shows: seasons you don't have all of.
+        var shows = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Series },
+            Recursive = true
+        }).OfType<MediaBrowser.Controller.Entities.TV.Series>().ToList();
+        var tvResults = await Task.WhenAll(shows.Select(show => _checklist.BuildTvAsync(show, null, ct))).ConfigureAwait(false);
+        for (var i = 0; i < shows.Count; i++)
+        {
+            var tv = tvResults[i];
+            if (tv is null)
+            {
+                continue;
+            }
+
+            var gaps = tv.Movies.Where(m => m.Status != "owned").ToList();
+            if (gaps.Count == 0)
+            {
+                continue;
+            }
+
+            result.Tv.Add(new MissingShow
+            {
+                Name = shows[i].Name,
+                ItemId = shows[i].Id.ToString("N", CultureInfo.InvariantCulture),
+                SeasonsComplete = tv.Owned,
+                SeasonsReleased = tv.Movies.Count - tv.Unreleased,
+                Seasons = gaps
+            });
+        }
+
+        result.Tv = result.Tv.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
         result.Movies = movies.Values
             .OrderBy(m => m.Title, StringComparer.OrdinalIgnoreCase)

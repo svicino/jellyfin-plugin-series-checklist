@@ -64,6 +64,16 @@ public class SeriesChecklistController : ControllerBase
         });
     }
 
+    /// <summary>Preview of the text TV and phone apps get at the top of an item's description.</summary>
+    [HttpGet("Describe/{itemId}")]
+    [Authorize(Policy = "RequiresElevation")]
+    public async Task<ActionResult> Describe([FromRoute] Guid itemId, CancellationToken ct)
+    {
+        var result = await _checklist.GetForItemAsync(itemId, ct).ConfigureAwait(false);
+        var text = result is null ? null : Web.DescriptionInjectionMiddleware.Describe(result);
+        return text is null ? NoContent() : Content(text, "text/plain; charset=utf-8");
+    }
+
     [HttpPost("ClearCache")]
     [Authorize(Policy = "RequiresElevation")]
     public ActionResult ClearCache()

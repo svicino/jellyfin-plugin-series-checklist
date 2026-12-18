@@ -2,6 +2,7 @@ using System.Globalization;
 using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
 
@@ -22,12 +23,33 @@ public sealed class SeriesEntry
 
     /// <summary>Gets or sets the role played, for actor filmographies.</summary>
     public string? Character { get; set; }
+
+    /// <summary>Gets or sets what to search a store for, e.g. "Tremors Season 1".</summary>
+    public string? SearchText { get; set; }
+
+    /// <summary>Gets or sets the season number, for TV.</summary>
+    public int? SeasonNumber { get; set; }
+
+    /// <summary>Gets or sets how many of the season's aired episodes are in the library, for TV.</summary>
+    public int? EpisodesHave { get; set; }
+
+    /// <summary>Gets or sets how many of the season's episodes have aired, for TV.</summary>
+    public int? EpisodesAired { get; set; }
 }
 
 public sealed class SeriesResult
 {
-    /// <summary>Gets or sets "series" or "person".</summary>
+    /// <summary>Gets or sets "series", "person" or "tv".</summary>
     public string Kind { get; set; } = "series";
+
+    /// <summary>Gets or sets the season being viewed, for TV season pages.</summary>
+    public int? CurrentSeason { get; set; }
+
+    /// <summary>Gets or sets the episodes missing from the season being viewed, e.g. "E4 · The Key".</summary>
+    public List<string> MissingEpisodes { get; set; } = new();
+
+    /// <summary>Gets or sets the number of partly owned seasons, for TV.</summary>
+    public int Partial { get; set; }
     public int CollectionId { get; set; }
     public string Name { get; set; } = string.Empty;
     public int Owned { get; set; }
@@ -56,6 +78,16 @@ public sealed class ChecklistService
         if (item is Person person)
         {
             return await BuildPersonAsync(person, ct).ConfigureAwait(false);
+        }
+
+        if (item is Series show)
+        {
+            return await BuildTvAsync(show, null, ct).ConfigureAwait(false);
+        }
+
+        if (item is Season season && season.Series is not null)
+        {
+            return await BuildTvAsync(season.Series, season.IndexNumber, ct).ConfigureAwait(false);
         }
 
         if (item is not Movie)
@@ -132,7 +164,8 @@ public sealed class ChecklistService
                 Year = released?.Year,
                 ReleaseDate = part.ReleaseDate,
                 PosterUrl = string.IsNullOrEmpty(part.PosterPath) ? null : TmdbImageBase + part.PosterPath,
-                IsCurrent = key == currentTmdb
+                IsCurrent = key == currentTmdb,
+                SearchText = part.Title + (released is null ? string.Empty : " " + released.Value.Year.ToString(CultureInfo.InvariantCulture))
             };
 
             AddEntry(result, entry, index, released, digitalTag, today);
@@ -179,6 +212,112 @@ public sealed class ChecklistService
                 Character = characters.Count == 0 ? null : string.Join(" / ", characters)
             };
             AddEntry(result, entry, index, released, digitalTag, today);
+        }
+
+        return result.Movies.Count == 0 ? null : result;
+    }
+
+    /// <summary>Every season of a TV show, with how many of its aired episodes are in the library.</summary>
+    public async Task<SeriesResult?> BuildTvAsync(Series show, int? currentSeason, CancellationToken ct)
+    {
+        if (!int.TryParse(show.GetProviderId(MetadataProvider.Tmdb), NumberStyles.Integer, CultureInfo.InvariantCulture, out var tvId))
+        {
+            return null;
+        }
+
+        var tv = await _tmdb.GetTvAsync(tvId, ct).ConfigureAwait(false);
+        if (tv is null)
+        {
+            return null;
+        }
+
+        var children = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            AncestorIds = new[] { show.Id },
+            IncludeItemTypes = new[] { BaseItemKind.Episode, BaseItemKind.Season },
+            Recursive = true,
+            IsVirtualItem = false
+        });
+
+        var have = new Dictionary<int, HashSet<int>>();
+        var seasonItems = new Dictionary<int, BaseItem>();
+        foreach (var child in children)
+        {
+            if (child is Season s && s.IndexNumber is int sn)
+            {
+                seasonItems[sn] = s;
+            }
+            else if (child is Episode e && e.ParentIndexNumber is int season && e.IndexNumber is int first)
+            {
+                var set = have.TryGetValue(season, out var existing) ? existing : have[season] = new HashSet<int>();
+                for (var n = first; n <= Math.Max(first, e.IndexNumberEnd ?? first); n++)
+                {
+                    set.Add(n);
+                }
+            }
+        }
+
+        var last = tv.LastEpisodeToAir;
+        var result = new SeriesResult { Kind = "tv", CollectionId = tv.Id, Name = show.Name, CurrentSeason = currentSeason };
+        foreach (var season in tv.Seasons.Where(x => x.SeasonNumber > 0).OrderBy(x => x.SeasonNumber))
+        {
+            var aired = last is null || season.SeasonNumber > last.SeasonNumber ? 0
+                : season.SeasonNumber == last.SeasonNumber ? last.EpisodeNumber
+                : season.EpisodeCount;
+            var owned = have.TryGetValue(season.SeasonNumber, out var set) ? set.Count(n => n <= Math.Max(aired, season.EpisodeCount)) : 0;
+            var year = ParseDate(season.AirDate)?.Year;
+            var entry = new SeriesEntry
+            {
+                TmdbId = tv.Id,
+                Title = "Season " + season.SeasonNumber.ToString(CultureInfo.InvariantCulture),
+                Year = year,
+                ReleaseDate = season.AirDate,
+                SeasonNumber = season.SeasonNumber,
+                EpisodesHave = owned,
+                EpisodesAired = aired,
+                PosterUrl = string.IsNullOrEmpty(season.PosterPath) ? null : TmdbImageBase + season.PosterPath,
+                SearchText = show.Name + " Season " + season.SeasonNumber.ToString(CultureInfo.InvariantCulture),
+                IsCurrent = season.SeasonNumber == currentSeason,
+                ItemId = seasonItems.TryGetValue(season.SeasonNumber, out var si) ? si.Id.ToString("N", CultureInfo.InvariantCulture) : null
+            };
+
+            if (aired == 0 && owned == 0)
+            {
+                entry.Status = "unreleased";
+                result.Unreleased++;
+            }
+            else if (owned >= aired)
+            {
+                entry.Status = "owned";
+                result.Owned++;
+            }
+            else if (owned == 0)
+            {
+                entry.Status = "missing";
+                result.Missing++;
+            }
+            else
+            {
+                entry.Status = "partial";
+                result.Partial++;
+            }
+
+            result.Movies.Add(entry);
+        }
+
+        if (currentSeason is int cs && result.Movies.FirstOrDefault(m => m.SeasonNumber == cs) is { Status: "partial" or "missing" } current)
+        {
+            var detail = await _tmdb.GetTvSeasonAsync(tv.Id, cs, ct).ConfigureAwait(false);
+            var owned = have.TryGetValue(cs, out var set) ? set : new HashSet<int>();
+            var today = DateTime.UtcNow.Date;
+            foreach (var ep in detail?.Episodes ?? new List<TmdbEpisode>())
+            {
+                var airDate = ParseDate(ep.AirDate);
+                if (!owned.Contains(ep.EpisodeNumber) && airDate is not null && airDate <= today)
+                {
+                    result.MissingEpisodes.Add("E" + ep.EpisodeNumber.ToString(CultureInfo.InvariantCulture) + (string.IsNullOrWhiteSpace(ep.Name) ? string.Empty : " · " + ep.Name));
+                }
+            }
         }
 
         return result.Movies.Count == 0 ? null : result;

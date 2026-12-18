@@ -93,6 +93,7 @@ main { padding: 12px 0 48px; }
 .badge.missing { background: var(--need); }
 .badge.digital { background: var(--digital); }
 .badge.unreleased { background: var(--soon); color: #ddd; }
+.badge.partial { background: #b8860b; }
 .card .badge { margin-top: 7px; }
 .title { margin-top: 3px; font-size: .92em; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .year { color: var(--muted); font-size: .8em; }
@@ -152,6 +153,7 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
             <button class="tab" role="tab" data-view="actors">By actor<span class="n"></span></button>
             <button class="tab" role="tab" data-view="genres">By genre<span class="n"></span></button>
             <button class="tab" role="tab" data-view="decades">By decade<span class="n"></span></button>
+            <button class="tab" role="tab" data-view="tv">TV seasons<span class="n"></span></button>
         </nav>
     </div>
 </header>
@@ -160,7 +162,7 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
     <div class="controls">
         <input class="search" id="search" type="search" placeholder="Search titles, series, actors" aria-label="Search">
         <label class="check" id="actorMoviesField"><input type="checkbox" id="actorMovies"> Include actors' other movies</label>
-        <label class="check"><input type="checkbox" id="digital" checked> Digital-only copies</label>
+        <label class="check" id="digitalField"><input type="checkbox" id="digital" checked> Digital-only copies</label>
         <label class="check"><input type="checkbox" id="unreleased"> Not out yet</label>
         <label class="field" id="sortField">Sort
             <select id="sort">
@@ -182,7 +184,7 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
         <label class="check" id="expandField"><input type="checkbox" id="expand"> Expand all</label>
     </div>
     <main id="main"><div class="status">Loading&hellip;</div></main>
-    <footer>Series come from TMDb collections. Actors are the ones who star in several of our movies; their other movies are well-known ones (100+ votes on TMDb) where they have a leading role.
+    <footer>Series come from TMDb collections; TV seasons from TMDb, counting only episodes that have aired. Actors are the ones who star in several of our movies; their other movies are well-known ones (100+ votes on TMDb) where they have a leading role.
         This product uses the TMDB API but is not endorsed or certified by TMDB.
         <div class="disclosure hidden" id="disclosure">As an Amazon Associate, the owner of this server earns from qualifying purchases.</div></footer>
 </div>
@@ -190,15 +192,15 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
 <script>
 (function () {
     'use strict';
-    var LABELS = { missing: 'Need it', digital: 'Digital only', unreleased: 'Not out yet' };
-    var VIEWS = ['all', 'series', 'actors', 'genres', 'decades'];
+    var LABELS = { missing: 'Need it', digital: 'Digital only', unreleased: 'Not out yet', partial: 'Partial' };
+    var VIEWS = ['all', 'series', 'actors', 'genres', 'decades', 'tv'];
     var state = { view: 'all', search: '', actorMovies: false, digital: true, unreleased: false, sort: 'title', minActor: '3', expand: false };
     var data = null;
     var shop = { Amazon: false };
     var AMAZON_FORMATS = { 'DVD': 'DVD', 'Blu-ray': 'Blu-ray', '4K': '4K UHD' };
     function amazonUrl(m) {
         var format = AMAZON_FORMATS[shop.AmazonFormat] || '';
-        var q = m.Title + (m.Year ? ' ' + m.Year : '') + (format ? ' ' + format : '');
+        var q = (m.SearchText || (m.Title + (m.Year ? ' ' + m.Year : ''))) + (format ? ' ' + format : '');
         var url = 'https://' + shop.AmazonDomain + '/s?k=' + encodeURIComponent(q).replace(/%20/g, '+') + '&i=movies-tv';
         if (shop.AmazonTag) url += '&tag=' + encodeURIComponent(shop.AmazonTag);
         return url;
@@ -409,6 +411,65 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
         return n;
     }
 
+    // ---- TV seasons ----
+    function tvShows() {
+        var q = state.search.trim().toLowerCase();
+        return (data.Tv || []).map(function (show) {
+            var seasons = show.Seasons.filter(function (s) {
+                return s.Status !== 'unreleased' || state.unreleased;
+            });
+            return { show: show, seasons: seasons };
+        }).filter(function (x) {
+            return x.seasons.length && (!q || x.show.Name.toLowerCase().indexOf(q) >= 0);
+        });
+    }
+
+    function seasonRow(show, s) {
+        var wrap = el('div', 'row');
+        var a = el('a', 'rl');
+        a.href = '../web/#/details?id=' + (s.ItemId || show.ItemId);
+        var t = el('div', 'thumb');
+        if (s.ItemId) t.style.backgroundImage = 'url("../Items/' + s.ItemId + '/Images/Primary?fillHeight=120")';
+        else if (s.PosterUrl) t.style.backgroundImage = 'url("' + s.PosterUrl + '")';
+        a.appendChild(t);
+        var main = el('div', 'rmain');
+        main.appendChild(el('div', 'rtitle', s.Title + (s.Year ? ' (' + s.Year + ')' : '')));
+        var sub = s.Status === 'partial' ? 'You have ' + s.EpisodesHave + ' of ' + s.EpisodesAired + ' episodes'
+            : s.Status === 'missing' ? s.EpisodesAired + ' episodes' : '';
+        if (sub) main.appendChild(el('div', 'rsub', sub));
+        a.appendChild(main);
+        wrap.appendChild(a);
+        wrap.appendChild(el('span', 'badge ' + s.Status, s.Status === 'partial' ? s.EpisodesHave + ' of ' + s.EpisodesAired : LABELS[s.Status]));
+        var buy = buyLink(s);
+        if (buy) wrap.appendChild(buy);
+        return wrap;
+    }
+
+    function renderTv(main) {
+        var list = tvShows();
+        if (!list.length) {
+            statusMessage(state.search ? 'Nothing matches that search.' : 'Every season of every show is here. Nice.');
+            return;
+        }
+        var open = state.expand || !!state.search.trim() || list.length <= 6;
+        list.forEach(function (x) {
+            var d = el('details', 'group');
+            d.open = open;
+            var s = el('summary');
+            s.appendChild(el('span', 'gname', x.show.Name));
+            s.appendChild(el('span', 'gmeta', x.show.SeasonsComplete + ' of ' + x.show.SeasonsReleased + (x.show.SeasonsReleased === 1 ? ' season' : ' seasons') + ' complete'));
+            var l = el('a', 'glink', 'Show page');
+            l.href = '../web/#/details?id=' + x.show.ItemId;
+            l.addEventListener('click', function (e) { e.stopPropagation(); });
+            s.appendChild(l);
+            d.appendChild(s);
+            var rows = el('div', 'rows');
+            x.seasons.forEach(function (season) { rows.appendChild(seasonRow(x.show, season)); });
+            d.appendChild(rows);
+            main.appendChild(d);
+        });
+    }
+
     function render() {
         if (!data) return;
         var movies = visible();
@@ -422,12 +483,20 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
         document.querySelectorAll('.tab').forEach(function (t) {
             var v = t.getAttribute('data-view');
             t.setAttribute('aria-selected', v === state.view ? 'true' : 'false');
-            t.querySelector('.n').textContent = v === 'all' ? visible('all').length : groups(v, visible(v)).length;
+            t.querySelector('.n').textContent = v === 'tv' ? tvShows().length : v === 'all' ? visible('all').length : groups(v, visible(v)).length;
         });
         $('sortField').classList.toggle('hidden', state.view !== 'all');
         $('minField').classList.toggle('hidden', state.view !== 'actors');
         $('expandField').classList.toggle('hidden', state.view === 'all');
-        $('actorMoviesField').classList.toggle('hidden', state.view === 'series' || state.view === 'actors');
+        $('actorMoviesField').classList.toggle('hidden', state.view === 'series' || state.view === 'actors' || state.view === 'tv');
+        $('digitalField').classList.toggle('hidden', state.view === 'tv');
+
+        if (state.view === 'tv') {
+            var tvGaps = tvShows().reduce(function (n, x) { return n + x.seasons.filter(function (s) { return s.Status !== 'unreleased'; }).length; }, 0);
+            $('summary').textContent = tvGaps + ' seasons to get';
+            renderTv(main);
+            return;
+        }
 
         if (!movies.length) {
             statusMessage(state.search ? 'Nothing matches that search.' : 'Nothing missing. Nice.');
@@ -482,6 +551,15 @@ footer { color: var(--muted); font-size: .78em; padding: 0 0 32px; }
 
     function copyText() {
         if (!data) return '';
+        if (state.view === 'tv') {
+            return tvShows().map(function (x) {
+                return x.show.Name + '\n' + x.seasons.map(function (s) {
+                    return '  ' + s.Title + (s.Year ? ' (' + s.Year + ')' : '')
+                        + (s.Status === 'partial' ? ' [have ' + s.EpisodesHave + ' of ' + s.EpisodesAired + ' episodes]' : '')
+                        + (s.Status === 'unreleased' ? ' [not out yet]' : '');
+                }).join('\n');
+            }).join('\n\n');
+        }
         var movies = visible();
         var line = function (m, prefix) {
             return '  ' + (prefix || '') + m.Title + (m.Year ? ' (' + m.Year + ')' : '') + (m.Status === 'digital' ? ' [have digital]' : '') + (m.Status === 'unreleased' ? ' [not out yet]' : '');

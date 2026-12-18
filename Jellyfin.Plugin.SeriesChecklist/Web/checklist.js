@@ -5,7 +5,11 @@
     window.__seriesChecklistLoaded = true;
 
     var SECTION_CLASS = 'seriesChecklistSection';
-    var LABELS = { owned: 'Have it', digital: 'Digital only', missing: 'Need it', unreleased: 'Not out yet' };
+    var LABELS = { owned: 'Have it', digital: 'Digital only', missing: 'Need it', unreleased: 'Not out yet', partial: 'Partial' };
+    var NEED = { missing: 1, digital: 1, partial: 1 };
+    function badgeText(m) {
+        return m.Status === 'partial' ? m.EpisodesHave + ' of ' + m.EpisodesAired + ' eps' : LABELS[m.Status];
+    }
     var cache = {};
 
     function token() {
@@ -57,7 +61,7 @@
     var AMAZON_FORMATS = { 'DVD': 'DVD', 'Blu-ray': 'Blu-ray', '4K': '4K UHD' };
     function amazonUrl(shop, m) {
         var format = AMAZON_FORMATS[shop.AmazonFormat] || '';
-        var q = m.Title + (m.Year ? ' ' + m.Year : '') + (format ? ' ' + format : '');
+        var q = (m.SearchText || (m.Title + (m.Year ? ' ' + m.Year : ''))) + (format ? ' ' + format : '');
         var url = 'https://' + shop.AmazonDomain + '/s?k=' + encodeURIComponent(q).replace(/%20/g, '+') + '&i=movies-tv';
         if (shop.AmazonTag) url += '&tag=' + encodeURIComponent(shop.AmazonTag);
         return url;
@@ -113,20 +117,31 @@
             '.seriesChecklistBadge.digital{background:#2a5db0;color:#fff}',
             '.seriesChecklistBadge.missing{background:#b02a37;color:#fff}',
             '.seriesChecklistBadge.unreleased{background:#555;color:#ddd}',
+            '.seriesChecklistBadge.partial{background:#b8860b;color:#fff}',
+            '.seriesChecklistCard.partial .seriesChecklistPoster{filter:grayscale(.4) brightness(.8)}',
+            '.seriesChecklistEpisodes{margin:-.2em 0 .7em;opacity:.8;font-size:.9em;line-height:1.5}',
             '.seriesChecklistTitle{margin-top:.3em;font-size:.9em;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
             '.seriesChecklistYear{opacity:.65;font-size:.8em}',
             '.seriesChecklistRole{opacity:.65;font-size:.8em;font-style:italic;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
             '.seriesChecklistTools{display:flex;flex-wrap:wrap;gap:.5em;margin-left:auto}',
             '.seriesChecklistTools button{background:rgba(255,255,255,.08);color:inherit;border:1px solid rgba(255,255,255,.2);border-radius:.3em;padding:.3em .7em;font:inherit;font-size:.85em;cursor:pointer}',
             '.seriesChecklistTools button[aria-pressed=true]{background:#00a4dc;border-color:#00a4dc;color:#fff}',
-            '.seriesChecklistRow.onlyNeed .seriesChecklistCard:not(.missing):not(.digital){display:none}',
+            '.seriesChecklistRow.onlyNeed .seriesChecklistCard:not(.missing):not(.digital):not(.partial){display:none}',
             '.seriesChecklistEmpty{opacity:.7;padding:.5em 0;display:none}',
-            '.seriesChecklistRow.onlyNeed:not(:has(.missing,.digital))+.seriesChecklistEmpty{display:block}'
+            '.seriesChecklistRow.onlyNeed:not(:has(.missing,.digital,.partial))+.seriesChecklistEmpty{display:block}'
         ].join('\n');
         document.head.appendChild(style);
     }
 
     function summary(data) {
+        if (data.Kind === 'tv') {
+            var released = data.Movies.length - data.Unreleased;
+            var tv = [data.Owned + ' of ' + released + (released === 1 ? ' season' : ' seasons') + ' complete'];
+            if (data.Partial) tv.push(data.Partial + ' partial');
+            if (data.Missing) tv.push(data.Missing + ' to buy');
+            if (data.Unreleased) tv.push(data.Unreleased + ' not out yet');
+            return tv.join(' \u00b7 ');
+        }
         var bits = [data.Owned + ' of ' + (data.Movies.length - data.Unreleased) + ' on disc'];
         if (data.Digital) bits.push(data.Digital + ' digital only');
         if (data.Missing) bits.push(data.Missing + ' to buy');
@@ -137,14 +152,15 @@
     function render(page, data, itemId) {
         var old = page.querySelectorAll('.' + SECTION_CLASS);
         for (var i = 0; i < old.length; i++) old[i].remove();
-        if (!data || !data.Movies || data.Movies.length < (data.Kind === 'person' ? 1 : 2)) return;
+        if (!data || !data.Movies || data.Movies.length < (data.Kind === 'series' ? 2 : 1)) return;
 
         injectStyles();
         var section = el('div', 'verticalSection detailVerticalSection ' + SECTION_CLASS);
         section.setAttribute('data-item', itemId);
         var head = el('div', 'seriesChecklistHead');
         var isPerson = data.Kind === 'person';
-        head.appendChild(el('h2', 'sectionTitle', isPerson ? 'Movies with ' + data.Name : data.Name));
+        var isTv = data.Kind === 'tv';
+        head.appendChild(el('h2', 'sectionTitle', isPerson ? 'Movies with ' + data.Name : isTv ? data.Name + ' seasons' : data.Name));
         head.appendChild(el('span', 'seriesChecklistSummary', summary(data)));
         section.appendChild(head);
 
@@ -163,8 +179,10 @@
         copy.addEventListener('click', function () {
             var lines = [isPerson ? 'Movies with ' + data.Name : data.Name];
             data.Movies.forEach(function (m, idx) {
-                if (m.Status !== 'missing' && m.Status !== 'digital') return;
-                lines.push('  ' + (isPerson ? '' : '#' + (idx + 1) + ' ') + m.Title + (m.Year ? ' (' + m.Year + ')' : '') + (m.Status === 'digital' ? ' [have digital]' : ''));
+                if (!NEED[m.Status]) return;
+                lines.push('  ' + (isPerson || isTv ? '' : '#' + (idx + 1) + ' ') + m.Title + (m.Year ? ' (' + m.Year + ')' : '')
+                    + (m.Status === 'digital' ? ' [have digital]' : '')
+                    + (m.Status === 'partial' ? ' [have ' + m.EpisodesHave + ' of ' + m.EpisodesAired + ' episodes]' : ''));
             });
             var text = lines.join('\n');
             var ok = function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy need list'; }, 1500); };
@@ -175,7 +193,7 @@
             }
         });
         var all = el('a', null, 'Everything we\u2019re missing');
-        all.href = missingPageUrl() + (isPerson ? '#actors' : '#series');
+        all.href = missingPageUrl() + (isPerson ? '#actors' : isTv ? '#tv' : '#series');
         all.style.cssText = 'align-self:center;color:#00a4dc;font-size:.85em;text-decoration:none;margin-right:.3em';
         tools.appendChild(all);
         tools.appendChild(filter);
@@ -184,6 +202,9 @@
 
         var shop = data.Shop || { Amazon: false };
         var hasBuy = false;
+        if (isTv && data.MissingEpisodes && data.MissingEpisodes.length) {
+            section.appendChild(el('div', 'seriesChecklistEpisodes', 'Missing from this season: ' + data.MissingEpisodes.join(', ')));
+        }
         data.Movies.forEach(function (m, idx) {
             var wrapper = el('div', 'seriesChecklistCard ' + m.Status + (m.IsCurrent ? ' current' : ''));
             var card = el('a', 'seriesChecklistLink');
@@ -195,16 +216,16 @@
                 card.target = '_blank';
                 card.rel = 'noopener';
             }
-            card.title = m.Title + (m.Year ? ' (' + m.Year + ')' : '') + ' — ' + LABELS[m.Status];
+            card.title = m.Title + (m.Year ? ' (' + m.Year + ')' : '') + ' \u2014 ' + badgeText(m);
 
             var poster = el('div', 'seriesChecklistPoster');
             var img = m.ItemId
                 ? serverRoot() + 'Items/' + m.ItemId + '/Images/Primary?fillHeight=300&quality=90'
                 : m.PosterUrl;
             if (img) poster.style.backgroundImage = 'url("' + img + '")';
-            if (!isPerson) poster.appendChild(el('span', 'seriesChecklistNum', String(idx + 1)));
+            if (!isPerson && !isTv) poster.appendChild(el('span', 'seriesChecklistNum', String(idx + 1)));
             card.appendChild(poster);
-            card.appendChild(el('span', 'seriesChecklistBadge ' + m.Status, LABELS[m.Status]));
+            card.appendChild(el('span', 'seriesChecklistBadge ' + m.Status, badgeText(m)));
             card.appendChild(el('div', 'seriesChecklistTitle', m.Title));
             if (m.Year) card.appendChild(el('div', 'seriesChecklistYear', String(m.Year)));
             if (m.Character) {

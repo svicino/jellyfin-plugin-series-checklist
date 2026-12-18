@@ -18,6 +18,9 @@ namespace Jellyfin.Plugin.SeriesChecklist.Web;
 public partial class DescriptionInjectionMiddleware
 {
     private const int ListAllUpTo = 15;
+
+    /// <summary>Invisible separator wrapped around the added text, so it can be recognised and stripped.</summary>
+    internal const char Marker = '\u2063';
     private const int MaxActorMovies = 25;
     private readonly RequestDelegate _next;
 
@@ -29,11 +32,18 @@ public partial class DescriptionInjectionMiddleware
     [GeneratedRegex(@"/(?:Users/[^/]+/)?Items/?$", RegexOptions.IgnoreCase)]
     private static partial Regex ItemListPath();
 
-    [GeneratedRegex(@"Client=""(?<c>[^""]*)""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"Client=""?(?<c>[^"",]*)", RegexOptions.IgnoreCase)]
     private static partial Regex ClientName();
 
     public async Task InvokeAsync(HttpContext context)
     {
+        if (HttpMethods.IsPost(context.Request.Method) && SingleItemPath().IsMatch(context.Request.Path.Value ?? string.Empty))
+        {
+            await StripFromUpdateAsync(context.Request).ConfigureAwait(false);
+            await _next(context).ConfigureAwait(false);
+            return;
+        }
+
         if (!ShouldHandle(context.Request))
         {
             await _next(context).ConfigureAwait(false);
@@ -57,7 +67,8 @@ public partial class DescriptionInjectionMiddleware
         }
 
         var bytes = buffer.ToArray();
-        var isJson = context.Response.StatusCode == StatusCodes.Status200OK
+        var isJson = IsNativeApp(context)
+            && context.Response.StatusCode == StatusCodes.Status200OK
             && (context.Response.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) ?? false);
         if (isJson)
         {
@@ -98,14 +109,39 @@ public partial class DescriptionInjectionMiddleware
             return false;
         }
 
-        // The web client (and apps that wrap it) already shows the rows, so leave its descriptions alone.
-        var auth = request.Headers["Authorization"].ToString() + " " + request.Headers["X-Emby-Authorization"].ToString();
-        var client = ClientName().Match(auth).Groups["c"].Value;
-        if (string.IsNullOrEmpty(client))
+        return true;
+    }
+
+    /// <summary>
+    /// True for apps that can't run the web client's script. Checked after the request is authenticated, using the
+    /// client name Jellyfin recorded for the session, so it works however the app formats its headers.
+    /// </summary>
+    private static bool IsNativeApp(HttpContext context)
+    {
+        // Scripts and tools using an API key get the real description.
+        if (string.Equals(context.User?.FindFirst("Jellyfin-IsApiKey")?.Value, "true", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
+        // The name the app gives in this request, else the one Jellyfin recorded for its session.
+        var request = context.Request;
+        var auth = request.Headers["Authorization"].ToString() + " " + request.Headers["X-Emby-Authorization"].ToString();
+        var client = ClientName().Match(auth).Groups["c"].Value.Trim();
+        if (string.IsNullOrEmpty(client))
+        {
+            client = context.User?.FindFirst("Jellyfin-Client")?.Value;
+        }
+
+        if (string.IsNullOrEmpty(client))
+        {
+            // Last resort: the app's user agent, e.g. "Swiftfin/3 CFNetwork/...".
+            var agent = context.Request.Headers.UserAgent.ToString();
+            return agent.StartsWith("Swiftfin", StringComparison.OrdinalIgnoreCase)
+                || agent.Contains("Findroid", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The web client (and apps that wrap it) already shows the rows, so leave its descriptions alone.
         return !(client.Contains("Web", StringComparison.OrdinalIgnoreCase)
             || client.Contains("Media Player", StringComparison.OrdinalIgnoreCase)
             || client.Contains("Desktop", StringComparison.OrdinalIgnoreCase));
@@ -126,7 +162,7 @@ public partial class DescriptionInjectionMiddleware
         }
 
         if (item is null
-            || Get(item, "Type")?.GetValue<string>() is not ("Movie" or "Person")
+            || Get(item, "Type")?.GetValue<string>() is not ("Movie" or "Person" or "Series" or "Season")
             || !Guid.TryParse(Get(item, "Id")?.GetValue<string>(), out var id))
         {
             return null;
@@ -142,8 +178,125 @@ public partial class DescriptionInjectionMiddleware
 
         var key = item.ContainsKey("overview") && !item.ContainsKey("Overview") ? "overview" : "Overview";
         var overview = item[key]?.GetValue<string>();
-        item[key] = string.IsNullOrWhiteSpace(overview) ? text : text + "\n\n" + overview;
+        var block = Marker + text + Marker;
+        item[key] = string.IsNullOrWhiteSpace(overview) ? block : block + "\n\n" + overview;
         return Encoding.UTF8.GetBytes(root.ToJsonString());
+    }
+
+    /// <summary>If an app saves an item it read from us, take the added checklist back out before Jellyfin stores it.</summary>
+    private static async Task StripFromUpdateAsync(HttpRequest request)
+    {
+        if (!(request.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) ?? false))
+        {
+            return;
+        }
+
+        request.EnableBuffering();
+        using var reader = new StreamReader(request.Body, Encoding.UTF8, leaveOpen: true);
+        var body = await reader.ReadToEndAsync().ConfigureAwait(false);
+        request.Body.Position = 0;
+        if (body.IndexOf(Marker) < 0 && body.IndexOf("\\u2063", StringComparison.OrdinalIgnoreCase) < 0)
+        {
+            return;
+        }
+
+        if (JsonNode.Parse(body) is not JsonObject obj)
+        {
+            return;
+        }
+
+        foreach (var key in new[] { "Overview", "overview" })
+        {
+            if (obj[key] is JsonValue v && v.TryGetValue<string>(out var text))
+            {
+                obj[key] = StripBlock(text);
+            }
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(obj.ToJsonString());
+        request.Body = new MemoryStream(bytes);
+        request.ContentLength = bytes.Length;
+    }
+
+    internal static string StripBlock(string text)
+    {
+        var start = text.IndexOf(Marker);
+        var end = start < 0 ? -1 : text.IndexOf(Marker, start + 1);
+        if (start < 0 || end < 0)
+        {
+            return text;
+        }
+
+        var rest = text.Remove(start, end - start + 1);
+        return rest.Trim('\n', '\r', ' ');
+    }
+
+    private static string DescribeTv(SeriesResult result)
+    {
+        var sb = new StringBuilder();
+        var released = result.Movies.Count - result.Unreleased;
+        var current = result.CurrentSeason is int cs ? result.Movies.FirstOrDefault(m => m.SeasonNumber == cs) : null;
+
+        if (current is not null)
+        {
+            sb.Append(current.Title).Append(": ");
+            sb.Append(current.Status switch
+            {
+                "owned" => "you have all " + current.EpisodesAired + " episodes.",
+                "unreleased" => "not out yet.",
+                _ => "you have " + current.EpisodesHave + " of " + current.EpisodesAired + " episodes."
+            });
+            if (result.MissingEpisodes.Count > 0)
+            {
+                sb.Append("\nMissing:");
+                foreach (var ep in result.MissingEpisodes.Take(20))
+                {
+                    sb.Append("\n✗ ").Append(ep);
+                }
+
+                if (result.MissingEpisodes.Count > 20)
+                {
+                    sb.Append("\n…and ").Append(result.MissingEpisodes.Count - 20).Append(" more");
+                }
+            }
+
+            sb.Append("\n\n");
+        }
+
+        sb.Append(result.Name).Append(": ").Append(result.Owned).Append(" of ").Append(released).Append(released == 1 ? " season complete" : " seasons complete");
+        if (result.Partial > 0)
+        {
+            sb.Append(", ").Append(result.Partial).Append(" partial");
+        }
+
+        if (result.Missing > 0)
+        {
+            sb.Append(", ").Append(result.Missing).Append(" to buy");
+        }
+
+        sb.Append('.');
+        foreach (var m in result.Movies)
+        {
+            var mark = m.Status switch { "owned" => "✓", "partial" => "◐", "unreleased" => "○", _ => "✗" };
+            sb.Append('\n').Append(mark).Append(' ').Append(m.Title);
+            if (m.Year is int y)
+            {
+                sb.Append(" (").Append(y).Append(')');
+            }
+
+            sb.Append(m.Status switch
+            {
+                "partial" => ": " + m.EpisodesHave + " of " + m.EpisodesAired + " episodes",
+                "unreleased" => ": not out yet",
+                _ => string.Empty
+            });
+            if (m.IsCurrent && current is null)
+            {
+                sb.Append(" ← this one");
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static JsonNode? Get(JsonObject obj, string name)
@@ -153,6 +306,11 @@ public partial class DescriptionInjectionMiddleware
     {
         var sb = new StringBuilder();
         var title = (SeriesEntry m) => m.Title + (m.Year is null ? string.Empty : " (" + m.Year.Value.ToString(CultureInfo.InvariantCulture) + ")");
+
+        if (result.Kind == "tv")
+        {
+            return DescribeTv(result);
+        }
 
         if (result.Kind == "person")
         {

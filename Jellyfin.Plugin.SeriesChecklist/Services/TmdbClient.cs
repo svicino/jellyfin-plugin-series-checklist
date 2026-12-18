@@ -41,6 +41,41 @@ public sealed class TmdbCastCredit
     [JsonPropertyName("order")] public int Order { get; set; }
 }
 
+public sealed class TmdbTv
+{
+    [JsonPropertyName("id")] public int Id { get; set; }
+    [JsonPropertyName("name")] public string Name { get; set; } = string.Empty;
+    [JsonPropertyName("seasons")] public List<TmdbTvSeason> Seasons { get; set; } = new();
+    [JsonPropertyName("last_episode_to_air")] public TmdbEpisodeRef? LastEpisodeToAir { get; set; }
+}
+
+public sealed class TmdbTvSeason
+{
+    [JsonPropertyName("season_number")] public int SeasonNumber { get; set; }
+    [JsonPropertyName("episode_count")] public int EpisodeCount { get; set; }
+    [JsonPropertyName("air_date")] public string? AirDate { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("poster_path")] public string? PosterPath { get; set; }
+}
+
+public sealed class TmdbEpisodeRef
+{
+    [JsonPropertyName("season_number")] public int SeasonNumber { get; set; }
+    [JsonPropertyName("episode_number")] public int EpisodeNumber { get; set; }
+}
+
+public sealed class TmdbSeasonDetail
+{
+    [JsonPropertyName("episodes")] public List<TmdbEpisode> Episodes { get; set; } = new();
+}
+
+public sealed class TmdbEpisode
+{
+    [JsonPropertyName("episode_number")] public int EpisodeNumber { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("air_date")] public string? AirDate { get; set; }
+}
+
 internal sealed class TmdbMovie
 {
     [JsonPropertyName("belongs_to_collection")] public TmdbCollectionRef? Collection { get; set; }
@@ -71,6 +106,12 @@ public sealed class TmdbClient
 
     public Task<TmdbCredits?> GetPersonMovieCreditsAsync(int personId, CancellationToken ct)
         => GetCachedAsync<TmdbCredits>($"person/{personId}/movie_credits", ct);
+
+    public Task<TmdbTv?> GetTvAsync(int tvId, CancellationToken ct)
+        => GetCachedAsync<TmdbTv>($"tv/{tvId}", ct);
+
+    public Task<TmdbSeasonDetail?> GetTvSeasonAsync(int tvId, int season, CancellationToken ct)
+        => GetCachedAsync<TmdbSeasonDetail>($"tv/{tvId}/season/{season}", ct);
 
     public async Task<int?> GetCollectionIdForMovieAsync(int movieId, CancellationToken ct)
     {
