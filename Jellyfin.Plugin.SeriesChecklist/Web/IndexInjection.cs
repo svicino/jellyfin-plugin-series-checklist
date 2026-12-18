@@ -27,6 +27,7 @@ public class IndexInjectionStartupFilter : IStartupFilter
         => app =>
         {
             app.UseMiddleware<IndexInjectionMiddleware>();
+            app.UseMiddleware<DescriptionInjectionMiddleware>();
             next(app);
         };
 }

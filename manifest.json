@@ -9,6 +9,14 @@
     "imageUrl": "",
     "versions": [
       {
+        "version": "1.4.0.0",
+        "changelog": "TV and phone apps that can't show the series row (Swiftfin, Android TV, the phone apps) now get the series checklist at the top of a movie's description, and an actor's missing movies at the top of their biography. Only the response is changed; nothing is saved to your library. Can be turned off in the settings.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/svicino/jellyfin-plugin-series-checklist/releases/download/v1.4.0.0/series-checklist_1.4.0.0.zip",
+        "checksum": "f295bf9eda28f53bf43ea2a73397d098",
+        "timestamp": "2026-12-18T12:00:00.0000000Z"
+      },
+      {
         "version": "1.3.0.0",
         "changelog": "Amazon links on movies you don't have (movie and actor rows, the What we're missing page and the Dashboard list). Choose DVD, Blu-ray, 4K or any format and your Amazon store, and optionally add your Amazon Associates tracking ID; pages then show the required Associates disclosure.",
         "targetAbi": "12.0.0.0",

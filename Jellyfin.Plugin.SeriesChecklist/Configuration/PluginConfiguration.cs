@@ -13,6 +13,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether the series row is added to movie pages.</summary>
     public bool ShowOnMoviePages { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether TV and phone apps get the checklist in movie descriptions.</summary>
+    public bool AppDescriptions { get; set; } = true;
+
     /// <summary>Gets or sets the TMDb metadata language.</summary>
     public string Language { get; set; } = "en-US";
 

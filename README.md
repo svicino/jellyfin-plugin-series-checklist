@@ -8,6 +8,7 @@ Figure out which movies you still need to buy.
 - On an **actor page**, that actor's movies, marked the same way.
 - On a **"What we're missing" page**, every movie missing from the series you've started, all at once or grouped
   by series, actor, genre or decade, ready to copy as a shopping list.
+- In **TV and phone apps** such as Swiftfin, the series checklist appears at the top of the movie's description.
 - Every movie you don't have gets an **Amazon** link that searches for it on DVD (or Blu-ray, 4K or any format),
   optionally with your Amazon Associates tag.
 
@@ -58,6 +59,28 @@ by default because it can add thousands of titles.
 
 The page works on a phone too, so you can pull it up in the store.
 
+### In TV and phone apps (Swiftfin, Android TV, mobile)
+
+Native apps can't run the web client's script, so they can't show the rows or the top-bar button. They do show
+an item's description, so for those apps the plugin adds the checklist to the top of it:
+
+```
+Aladdin Collection: 1 of 3 on disc, 2 to buy.
+✓ 1. Aladdin (1992) ← this one
+✗ 2. The Return of Jafar (1994)
+✗ 3. Aladdin and the King of Thieves (1996)
+
+In the boorish city of Agrabah, kind-hearted street urchin Aladdin...
+```
+
+✓ have it · ✗ need it · ◇ digital only · ○ not out yet. Series with more than 15 movies list only the ones you
+don't have. An actor's biography starts with the movies of theirs you don't have (up to 25).
+
+This only changes what the server sends to those apps. Nothing is saved to your library, and the web client
+(and apps that wrap it, like Jellyfin Media Player) keep the normal description. Apps that copy descriptions
+when they sync, such as Infuse, only see updates when they re-sync. Turn it off with **Add the checklist to
+descriptions in TV and phone apps**.
+
 ### Amazon links
 
 Every movie you don't have (Need it, Digital only and Not out yet) gets an **Amazon ↗** link everywhere it
@@ -105,7 +128,7 @@ Updates show up in the Catalog like any other plugin.
 
 1. Download the zip from the [latest release](https://github.com/svicino/jellyfin-plugin-series-checklist/releases/latest).
 2. Unzip it into a folder named `SeriesChecklist_<version>` inside Jellyfin's `plugins` directory (for example
-   `/var/lib/jellyfin/plugins/SeriesChecklist_1.3.0.0/` on Linux).
+   `/var/lib/jellyfin/plugins/SeriesChecklist_1.4.0.0/` on Linux).
 3. Make sure the Jellyfin user owns the folder.
 4. Restart Jellyfin.
 
@@ -121,6 +144,7 @@ Dashboard → Series Checklist, below the shopping list:
 | Setting | Default | |
 | --- | --- | --- |
 | Show the series row on movie pages | On | Turns off the movie and actor rows and the top-bar button (reload the browser afterwards). The "What we're missing" page still works at `/SeriesChecklist/MissingPage`. |
+| Add the checklist to descriptions in TV and phone apps | On | See above. |
 | Digital copy tag | `Apple TV` | Movies with this tag count as **Digital only** instead of **Have it**. Leave it empty to count everything as owned. |
 | Show an Amazon link on movies you don't have | On | Adds the Amazon links described above. |
 | Format to look for | DVD | DVD, Blu-ray, 4K UHD or Any. |
@@ -133,7 +157,8 @@ Dashboard → Series Checklist, below the shopping list:
 
 The rows and the top-bar button come from a small script that runs in **Jellyfin's web client**. They show in a
 browser and in apps that wrap the web client (Jellyfin Media Player, the desktop apps). Native TV and phone apps
-(Android TV, Swiftfin, Roku and so on) don't run web scripts and won't show them.
+(Swiftfin, Android TV, Roku and so on) don't run web scripts and won't show them; they get the checklist in the
+description instead (see above).
 
 The "What we're missing" page is a normal web page, so it works in any browser where you're signed in to
 Jellyfin, including on a phone.
@@ -184,6 +209,8 @@ reads its settings from `deploy.env`.
 
 ## Changelog
 
+- **1.4.0.0**: TV and phone apps (Swiftfin and others) get the series checklist at the top of movie descriptions,
+  and an actor's missing movies at the top of their biography.
 - **1.3.0.0**: Amazon links on every movie you don't have, with a choice of format and store and an optional
   Amazon Associates tracking ID (with the required disclosure).
 - **1.2.0.0**: "What we're missing" page for every user, with All, series, actor, genre and decade views, search,

@@ -51,6 +51,13 @@
                         </label>
                         <div class="fieldDescription checkboxFieldDescription">Takes effect after the browser reloads Jellyfin.</div>
                     </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="AppDescriptions">
+                            <span>Add the checklist to descriptions in TV and phone apps</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Apps like Swiftfin can't show the series row, so the series list (or an actor's missing movies) is added to the top of the description they show. Nothing is saved to your library; the web client is left as it is.</div>
+                    </div>
                     <div class="inputContainer">
                         <input is="emby-input" type="text" id="DigitalTag" label="Digital copy tag">
                         <div class="fieldDescription">Movies with this tag count as digital only, not as a disc you own. Leave empty to count everything as owned.</div>
@@ -196,6 +203,7 @@
                 page.addEventListener('viewshow', function () {
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         page.querySelector('#ShowOnMoviePages').checked = config.ShowOnMoviePages;
+                        page.querySelector('#AppDescriptions').checked = config.AppDescriptions;
                         page.querySelector('#DigitalTag').value = config.DigitalTag || '';
                         page.querySelector('#Language').value = config.Language || 'en-US';
                         page.querySelector('#TmdbApiKey').value = config.TmdbApiKey || '';
@@ -227,6 +235,7 @@
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                         config.ShowOnMoviePages = page.querySelector('#ShowOnMoviePages').checked;
+                        config.AppDescriptions = page.querySelector('#AppDescriptions').checked;
                         config.DigitalTag = page.querySelector('#DigitalTag').value.trim();
                         config.Language = page.querySelector('#Language').value.trim() || 'en-US';
                         config.TmdbApiKey = page.querySelector('#TmdbApiKey').value.trim();
